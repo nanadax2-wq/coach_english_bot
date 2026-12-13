@@ -227,17 +227,13 @@ def normalize_group_key(k): return "ALL" if k.strip().upper()=="ALL" else k.stri
 async def envoyer_voice_message(message, texte, lent=False):
     try:
         if not lent:
-            # Normale : vite
             tts = gTTS(text=texte, lang='en', slow=False)
             nom = f"voix_{os.getpid()}_{random.randint(1000,9999)}.mp3"
             tts.save(nom)
         else:
-            # Lente : on met des pauses + slow=True + on répète chaque mot avec des points
-            # Exemple : "go ... went ... gone" -> on sent vraiment la lenteur
             mots = re.split(r"[-,;.\s]+", texte)
             mots = [m for m in mots if m.strip()]
             texte_lent = " ... ".join(mots)
-            # On répète 2 fois avec pause pour bien entendre : go ... went ... gone
             tts = gTTS(text=texte_lent, lang='en', slow=True)
             nom = f"voix_lente_{os.getpid()}_{random.randint(1000,9999)}.mp3"
             tts.save(nom)
