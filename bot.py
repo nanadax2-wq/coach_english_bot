@@ -1,8 +1,8 @@
 """
-COACH ENGLISH PRO MAX V5.3 - RENDER / H24 - 100% LIVRE - 165 VERBES - FIX DOUBLES + BOUTON NEXT + ANTI-DOUBLON FENDRE + VOIX 🔊
+COACH ENGLISH PRO MAX V5.4 - RENDER / H24 - 165 VERBES - VOIX NORMALE + VOIX VRAIMENT LENTE
 """
 from __future__ import annotations
-import json, logging, os, random, re, tempfile, threading, unicodedata
+import json, logging, os, random, re, tempfile, threading, unicodedata, asyncio
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -11,6 +11,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.constants import ParseMode
 from telegram.ext import Application, ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 from gtts import gTTS
+import edge_tts
 
 logging.basicConfig(format="%(asctime)s | %(levelname)s | %(name)s | %(message)s", level=os.getenv("LOG_LEVEL", "INFO").upper())
 logger = logging.getLogger("coach_english")
@@ -223,12 +224,27 @@ def split_answer(raw): return [p.strip() for p in re.split(r"[-,;\n]+", raw.stri
 def escape_md(t): return re.sub(r"([_*\[\]()~`>#+\-=|{}.!])", r"\\\1", t)
 def normalize_group_key(k): return "ALL" if k.strip().upper()=="ALL" else k.strip().upper()
 
-# ===== VOIX 🔊 =====
+# ===== VOIX 🔊 - NORMALE + VRAIMENT LENTE =====
 def envoyer_voix_fichier(texte, lent=False):
-    tts = gTTS(text=texte, lang='en', slow=lent)
-    nom = f"voix_{os.getpid()}_{random.randint(1000,9999)}.mp3"
-    tts.save(nom)
-    return nom
+    if not lent:
+        # Normale avec gTTS
+        tts = gTTS(text=texte, lang='en', slow=False)
+        nom = f"voix_{os.getpid()}_{random.randint(1000,9999)}.mp3"
+        tts.save(nom)
+        return nom
+    else:
+        # Vraiment lente avec edge-tts, -50%
+        nom = f"voix_lente_{os.getpid()}_{random.randint(1000,9999)}.mp3"
+        async def _generer():
+            communicate = edge_tts.Communicate(texte, voice="en-US-GuyNeural", rate="-50%")
+            await communicate.save(nom)
+        try:
+            asyncio.run(_generer())
+        except RuntimeError:
+            loop = asyncio.new_event_loop()
+            loop.run_until_complete(_generer())
+            loop.close()
+        return nom
 
 async def envoyer_voice_message(message, texte, lent=False):
     try:
@@ -418,7 +434,7 @@ def main():
     if not TOKEN: raise SystemExit("BOT_TOKEN manquant. Définis la variable d'environnement BOT_TOKEN.")
     app: Application = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start)); app.add_handler(CommandHandler("help", help_command)); app.add_handler(CommandHandler("stats", stats_command)); app.add_handler(CommandHandler("leaderboard", leaderboard_command)); app.add_handler(CommandHandler("name", name_command)); app.add_handler(CommandHandler("cancel", cancel_command)); app.add_handler(CommandHandler("voix", voix_command)); app.add_handler(CallbackQueryHandler(button_handler)); app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, check_answer)); app.add_error_handler(error_handler)
-    logger.info("Coach English PRO MAX V5.3 démarré.")
+    logger.info("Coach English PRO MAX V5.4 démarré.")
     keep_alive()
     app.run_polling(drop_pending_updates=True)
 if __name__ == "__main__": main()
