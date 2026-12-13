@@ -1,5 +1,5 @@
 """
-COACH ENGLISH PRO MAX V5.1 - RENDER / H24 - 100% LIVRE - 165 VERBES - FIX TRADUCTIONS DOUBLES
+COACH ENGLISH PRO MAX V5.1 - RENDER / H24 - 100% LIVRE - 165 VERBES - FIX DOUBLES + BOUTON NEXT
 """
 from __future__ import annotations
 import json, logging, os, random, re, tempfile, threading, unicodedata
@@ -228,13 +228,15 @@ def group_keyboard(prefix, include_all=False):
     if include_all: rows.append([InlineKeyboardButton("🎲 Tous les verbes / All verbs", callback_data=f"{prefix}_ALL")])
     rows.append([InlineKeyboardButton("🏠 Menu principal", callback_data="home")]); return InlineKeyboardMarkup(rows)
 def back_keyboard(dest="home"): return InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Retour", callback_data=dest)]])
+def skip_keyboard():
+    return InlineKeyboardMarkup([[InlineKeyboardButton("⏭️ Passer / Next", callback_data="skip")]])
 async def show_home(target, context, edit=False):
     for k in ("pool","index","score","q","current","mode","total"): context.user_data.pop(k,None)
     msg="👋 *Bienvenue dans Coach English PRO MAX !*\n\nTon coach bilingue pour maîtriser les verbes irréguliers.\n\n📚 *Révision* : apprendre par groupes\n📝 *Examen* : tester ton niveau et obtenir une note sur 20\n📊 *Statistiques* : suivre tes progrès\n🏆 *Classement* : comparer les points des apprenants\n\nChoose an option below and let's learn!"
     if edit: await target.edit_message_text(msg, parse_mode=ParseMode.MARKDOWN, reply_markup=main_keyboard())
     else: await target.reply_text(msg, parse_mode=ParseMode.MARKDOWN, reply_markup=main_keyboard())
 async def start(update, context): update_profile(update.effective_user, save=True); await show_home(update.effective_message, context)
-async def help_command(update, context): await update.effective_message.reply_text("❓ *AIDE / HELP*\n\n/start — Menu principal\n/stats — Tes statistiques\n/leaderboard — Classement\n/name TonPseudo — Modifier ton nom\n/cancel — Annuler un examen\n/help — Aide\n\nSi le bot affiche GO : `went - gone - aller`\nSi le bot affiche ALLER : `go - went - gone`\n\nTu peux aussi envoyer 1, 2, 3, 4 ou 5 pour réviser.", parse_mode=ParseMode.MARKDOWN)
+async def help_command(update, context): await update.effective_message.reply_text("❓ *AIDE / HELP*\n\n/start — Menu principal\n/stats — Tes statistiques\n/leaderboard — Classement\n/name TonPseudo — Modifier ton nom\n/cancel — Annuler un examen\n/help — Aide\n\nSi le bot affiche GO : `went - gone - aller`\nSi le bot affiche ALLER : `go - went - gone`\n\nTu peux aussi envoyer 1, 2, 3, 4 ou 5 pour réviser.\nPendant un examen, clique sur ⏭️ Passer pour passer une question que tu ne connais pas.", parse_mode=ParseMode.MARKDOWN)
 async def cancel_command(update, context):
     for k in ("pool","index","score","q","current","mode","total"): context.user_data.pop(k,None)
     await update.effective_message.reply_text("✅ Exercice annulé. Tes statistiques sont conservées.")
@@ -281,7 +283,7 @@ async def ask_question(message, context):
     if mode=="base": prompt=f"📝 *Question {num}/{total}*\n\nVerbe : *{escape_md(verb['base'].upper())}*\n\nDonne : *Past — Past participle — Traduction*\nExemple : `went - gone - aller`"
     else:
         frd=verb['fr'].split("/")[0].strip(); prompt=f"📝 *Question {num}/{total}*\n\nTraduction : *{escape_md(frd.upper())}*\n\nDonne : *Base — Past — Past participle*\nExemple : `go - went - gone`"
-    await message.reply_text(prompt, parse_mode=ParseMode.MARKDOWN)
+    await message.reply_text(prompt, parse_mode=ParseMode.MARKDOWN, reply_markup=skip_keyboard())
 async def finish_exam(update, context):
     score=int(context.user_data["score"]); total=int(context.user_data["total"]); mark=round(score/total*20) if total else 0; user=get_user(update.effective_user.id); user["total_exams"]+=1; user["last_score"]=mark; user["total_questions"]+=total; user["correct_answers"]+=score; user["points"]+=score*10; new=mark>int(user["best"])
     if new: user["best"]=mark
@@ -316,7 +318,19 @@ async def check_answer(update, context):
 async def button_handler(update, context):
     query=update.callback_query; await query.answer(); uid=query.from_user.id; update_profile(query.from_user); data=query.data or ""
     if data=="home": await show_home(query, context, edit=True)
-    elif data=="help": await query.edit_message_text("❓ *AIDE*\n\n/start : menu\n/stats : statistiques\n/leaderboard : classement\n/name TonPseudo : changer ton pseudo\n/cancel : arrêter un examen\n\nRéponds avec trois éléments séparés par des tirets.", parse_mode=ParseMode.MARKDOWN, reply_markup=back_keyboard())
+    elif data=="skip":
+        if "current" not in context.user_data:
+            await query.message.reply_text("Aucun examen en cours. Tape /start pour commencer.")
+            return
+        verb=context.user_data["current"]; mode=context.user_data["mode"]
+        await query.message.reply_text(f"⏭️ Question passée. 0 point.\n✅ Réponse : *{escape_md(correct_answer_text(verb, mode))}*", parse_mode=ParseMode.MARKDOWN)
+        context.user_data["q"]+=1; context.user_data["index"]+=1
+        if context.user_data["q"]>=context.user_data["total"]:
+            fake_update = update
+            await finish_exam(fake_update, context)
+        else:
+            await ask_question(query.message, context)
+    elif data=="help": await query.edit_message_text("❓ *AIDE*\n\n/start : menu\n/stats : statistiques\n/leaderboard : classement\n/name TonPseudo : changer ton pseudo\n/cancel : arrêter un examen\n\nRéponds avec trois éléments séparés par des tirets.\nPendant un examen, clique sur ⏭️ Passer pour passer une question.", parse_mode=ParseMode.MARKDOWN, reply_markup=back_keyboard())
     elif data=="revision": await query.edit_message_text("📚 *CHOISIS UN GROUPE DE RÉVISION*\n\nChaque fiche te présente des verbes à apprendre.", parse_mode=ParseMode.MARKDOWN, reply_markup=group_keyboard("rev", include_all=True))
     elif data.startswith("rev_"): await send_revision(query.message, uid, data.split("_",1)[1])
     elif data=="examen": await query.edit_message_text("📝 *CHOISIS TON EXAMEN*\n\nLes questions sont mélangées et ta note est calculée sur 20.", parse_mode=ParseMode.MARKDOWN, reply_markup=group_keyboard("exam", include_all=True))
