@@ -1,5 +1,5 @@
 """
-COACH ENGLISH PRO MAX V5.2 - RENDER / H24 - 100% LIVRE - 165 VERBES - FIX DOUBLES + BOUTON NEXT + ANTI-DOUBLON FENDRE
+COACH ENGLISH PRO MAX V5.3 - RENDER / H24 - 100% LIVRE - 165 VERBES - FIX DOUBLES + BOUTON NEXT + ANTI-DOUBLON FENDRE + VOIX 🔊
 """
 from __future__ import annotations
 import json, logging, os, random, re, tempfile, threading, unicodedata
@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.constants import ParseMode
 from telegram.ext import Application, ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
+from gtts import gTTS
 
 logging.basicConfig(format="%(asctime)s | %(levelname)s | %(name)s | %(message)s", level=os.getenv("LOG_LEVEL", "INFO").upper())
 logger = logging.getLogger("coach_english")
@@ -90,7 +91,7 @@ VERBS: list[dict[str, Any]] = [
     {"base":"learn","past":"learnt","pp":["learnt"],"fr":"apprendre","group":"2"},
     {"base":"leave","past":"left","pp":["left"],"fr":"laisser / partir","group":"2"},
     {"base":"lend","past":"lent","pp":["lent"],"fr":"prêter","group":"2"},
-    {"base":"let","past":"let","pp":["let"],"fr":"laisser / permettre","group":"1"},
+    {"base":"let","past":"let","pp":["let"],"fr":"laisser / Permettre","group":"1"},
     {"base":"lie","past":"lay","pp":["lain"],"fr":"être étendu","group":"5"},
     {"base":"light","past":"lit","pp":["lit"],"fr":"allumer / éclairer","group":"2"},
     {"base":"lose","past":"lost","pp":["lost"],"fr":"perdre","group":"2"},
@@ -221,6 +222,25 @@ def display_pp(v): return "/".join(v["pp"])
 def split_answer(raw): return [p.strip() for p in re.split(r"[-,;\n]+", raw.strip()) if p.strip()]
 def escape_md(t): return re.sub(r"([_*\[\]()~`>#+\-=|{}.!])", r"\\\1", t)
 def normalize_group_key(k): return "ALL" if k.strip().upper()=="ALL" else k.strip().upper()
+
+# ===== VOIX 🔊 =====
+def envoyer_voix_fichier(texte, lent=False):
+    tts = gTTS(text=texte, lang='en', slow=lent)
+    nom = f"voix_{os.getpid()}_{random.randint(1000,9999)}.mp3"
+    tts.save(nom)
+    return nom
+
+async def envoyer_voice_message(message, texte, lent=False):
+    try:
+        fichier = envoyer_voix_fichier(texte, lent=lent)
+        with open(fichier, "rb") as f:
+            await message.reply_voice(voice=f)
+        try: os.remove(fichier)
+        except: pass
+    except Exception as e:
+        logger.exception("Erreur voix")
+        await message.reply_text("⚠️ Impossible d'envoyer la voix pour le moment. Réessaie.")
+
 def main_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton("📚 Révision / Revision", callback_data="revision")],[InlineKeyboardButton("📝 Examen / Exam", callback_data="examen")],[InlineKeyboardButton("📊 Mes statistiques / My stats", callback_data="stats")],[InlineKeyboardButton("🏆 Classement / Leaderboard", callback_data="leaderboard")],[InlineKeyboardButton("❓ Aide / Help", callback_data="help")]])
 def group_keyboard(prefix, include_all=False):
@@ -229,14 +249,21 @@ def group_keyboard(prefix, include_all=False):
     rows.append([InlineKeyboardButton("🏠 Menu principal", callback_data="home")]); return InlineKeyboardMarkup(rows)
 def back_keyboard(dest="home"): return InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Retour", callback_data=dest)]])
 def skip_keyboard():
-    return InlineKeyboardMarkup([[InlineKeyboardButton("⏭️ Passer / Next", callback_data="skip")]])
+    return InlineKeyboardMarkup([[InlineKeyboardButton("🔊 Écouter", callback_data="ecouter_exam")],[InlineKeyboardButton("🐢 Écouter lentement", callback_data="ecouter_exam_lent")],[InlineKeyboardButton("⏭️ Passer / Next", callback_data="skip")]])
 async def show_home(target, context, edit=False):
     for k in ("pool","index","score","q","current","mode","total","seen_fr"): context.user_data.pop(k,None)
-    msg="👋 *Bienvenue dans Coach English PRO MAX !*\n\nTon coach bilingue pour maîtriser les verbes irréguliers.\n\n📚 *Révision* : apprendre par groupes\n📝 *Examen* : tester ton niveau et obtenir une note sur 20\n📊 *Statistiques* : suivre tes progrès\n🏆 *Classement* : comparer les points des apprenants\n\nChoose an option below and let's learn!"
+    msg="👋 *Bienvenue dans Coach English PRO MAX !*\n\nTon coach bilingue pour maîtriser les verbes irréguliers.\n\n📚 *Révision* : apprendre par groupes\n📝 *Examen* : tester ton niveau et obtenir une note sur 20\n📊 *Statistiques* : suivre tes progrès\n🏆 *Classement* : comparer les points des apprenants\n🔊 *Voix* : écoute la prononciation de chaque verbe\n\nChoose an option below and let's learn!"
     if edit: await target.edit_message_text(msg, parse_mode=ParseMode.MARKDOWN, reply_markup=main_keyboard())
     else: await target.reply_text(msg, parse_mode=ParseMode.MARKDOWN, reply_markup=main_keyboard())
 async def start(update, context): update_profile(update.effective_user, save=True); await show_home(update.effective_message, context)
-async def help_command(update, context): await update.effective_message.reply_text("❓ *AIDE / HELP*\n\n/start — Menu principal\n/stats — Tes statistiques\n/leaderboard — Classement\n/name TonPseudo — Modifier ton nom\n/cancel — Annuler un examen\n/help — Aide\n\nSi le bot affiche GO : `went - gone - aller`\nSi le bot affiche ALLER : `go - went - gone`\n\nTu peux aussi envoyer 1, 2, 3, 4 ou 5 pour réviser.\nPendant un examen, clique sur ⏭️ Passer pour passer une question que tu ne connais pas.", parse_mode=ParseMode.MARKDOWN)
+async def help_command(update, context): await update.effective_message.reply_text("❓ *AIDE / HELP*\n\n/start — Menu principal\n/stats — Tes statistiques\n/leaderboard — Classement\n/name TonPseudo — Modifier ton nom\n/cancel — Annuler un examen\n/voix go went gone — Écouter un verbe\n/help — Aide\n\nSi le bot affiche GO : `went - gone - aller`\nSi le bot affiche ALLER : `go - went - gone`\n\nTu peux aussi envoyer 1, 2, 3, 4 ou 5 pour réviser.\nPendant un examen, clique sur 🔊 pour écouter, ou ⏭️ Passer pour passer une question.", parse_mode=ParseMode.MARKDOWN)
+async def voix_command(update, context):
+    if not context.args:
+        await update.effective_message.reply_text("Écris : /voix go went gone")
+        return
+    texte = " - ".join(context.args)
+    await update.effective_message.reply_text(f"🎧 {texte}")
+    await envoyer_voice_message(update.effective_message, texte, lent=False)
 async def cancel_command(update, context):
     for k in ("pool","index","score","q","current","mode","total","seen_fr"): context.user_data.pop(k,None)
     await update.effective_message.reply_text("✅ Exercice annulé. Tes statistiques sont conservées.")
@@ -264,11 +291,19 @@ def get_revision_batch(uid,gk,size=10):
     gk=normalize_group_key(gk); user=get_user(uid); verbs=[v for v in VERBS if gk=="ALL" or v["group"]==gk]; seen=set(user["seen_rev"].get(gk,[])); rem=[v for v in verbs if v["base"] not in seen]
     if len(rem)<min(3,len(verbs)): seen.clear(); rem=verbs.copy()
     random.shuffle(rem); batch=rem[:size]; user["seen_rev"][gk]=list(seen.union(v["base"] for v in batch)); save_data(); return batch
-async def send_revision(message,uid,gk):
+async def send_revision(message,uid,gk, context=None):
     gk=normalize_group_key(gk); batch=get_revision_batch(uid,gk); title="Tous les verbes" if gk=="ALL" else GROUP_NAMES[gk]
     lines=[f"📚 *{escape_md(title)}*","","Base — Past — Past participle — Français",""]
     for v in batch: lines.append(f"• *{escape_md(v['base'])}* — {escape_md(v['past'])} — {escape_md(display_pp(v))} — {escape_md(v['fr'])}")
-    lines.extend(["","👉 Appuie encore sur le même groupe pour découvrir d'autres verbes."]); await message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN, reply_markup=back_keyboard("revision"))
+    lines.extend(["","👉 Appuie encore sur le même groupe pour découvrir d'autres verbes."])
+    if context is not None:
+        context.user_data['dernier_batch'] = " . ".join([f"{v['base']} {v['past']} {v['pp'][0]}" for v in batch])
+    clavier = InlineKeyboardMarkup([
+        [InlineKeyboardButton("🔊 Écouter ces verbes", callback_data="ecouter_revision")],
+        [InlineKeyboardButton("🐢 Écouter lentement", callback_data="ecouter_revision_lent")],
+        [InlineKeyboardButton("🔙 Retour", callback_data="revision")],
+    ])
+    await message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN, reply_markup=clavier)
 def get_exam_pool(uid,gk):
     gk=normalize_group_key(gk); user=get_user(uid); verbs=[v for v in VERBS if gk=="ALL" or v["group"]==gk]; seen=set(user["seen_exam"].get(gk,[])); rem=[v for v in verbs if v["base"] not in seen]
     if len(rem)<min(5,len(verbs)): seen.clear(); rem=verbs.copy()
@@ -280,11 +315,10 @@ def answer_is_correct(parts,verb,mode):
 def correct_answer_text(verb,mode): return f"{verb['past']} — {display_pp(verb)} — {verb['fr']}" if mode=="base" else f"{verb['base']} — {verb['past']} — {display_pp(verb)}"
 async def ask_question(message, context):
     pool=context.user_data["pool"]; verb=pool[context.user_data["index"]]; context.user_data["current"]=verb
-    # --- ANTI-DOUBLON : si la traduction a déjà été vue dans cet examen, on force le mode BASE ---
     fr_key = normalize(verb['fr'].split("/")[0].strip())
     seen_fr = context.user_data.get("seen_fr", [])
     if fr_key in seen_fr:
-        mode = "base"  # 2ème fois : on montre la base (SLIT ou SPLIT) pour éviter la confusion
+        mode = "base"
     else:
         mode = random.choice(["base","fr"])
         seen_fr.append(fr_key)
@@ -304,7 +338,7 @@ async def check_answer(update, context):
     raw=update.effective_message.text or ""
     if not raw.strip(): return
     uid=update.effective_user.id; update_profile(update.effective_user)
-    if "current" not in context.user_data and raw.strip() in {"1","2","3","4","5"}: await send_revision(update.effective_message, uid, raw.strip()); return
+    if "current" not in context.user_data and raw.strip() in {"1","2","3","4","5"}: await send_revision(update.effective_message, uid, raw.strip(), context=context); return
     if "current" not in context.user_data: await update.effective_message.reply_text("Tape /start pour ouvrir le menu."); return
     parts=split_answer(raw)
     if len(parts)!=3: await update.effective_message.reply_text("⚠️ Il faut donner exactement 3 éléments séparés par des tirets.\nExemple : `went - gone - aller`", parse_mode=ParseMode.MARKDOWN); return
@@ -328,6 +362,18 @@ async def check_answer(update, context):
 async def button_handler(update, context):
     query=update.callback_query; await query.answer(); uid=query.from_user.id; update_profile(query.from_user); data=query.data or ""
     if data=="home": await show_home(query, context, edit=True)
+    elif data in ("ecouter_revision", "ecouter_revision_lent"):
+        texte = context.user_data.get('dernier_batch', 'go went gone')
+        lent = data == "ecouter_revision_lent"
+        await envoyer_voice_message(query.message, texte, lent=lent)
+    elif data in ("ecouter_exam", "ecouter_exam_lent"):
+        verb = context.user_data.get('current')
+        if verb:
+            texte = f"{verb['base']} - {verb['past']} - {verb['pp'][0]}"
+            lent = data == "ecouter_exam_lent"
+            await envoyer_voice_message(query.message, texte, lent=lent)
+        else:
+            await query.message.reply_text("Aucune question en cours.")
     elif data=="skip":
         if "current" not in context.user_data:
             await query.message.reply_text("Aucun examen en cours. Tape /start pour commencer.")
@@ -339,9 +385,9 @@ async def button_handler(update, context):
             await finish_exam(update, context)
         else:
             await ask_question(query.message, context)
-    elif data=="help": await query.edit_message_text("❓ *AIDE*\n\n/start : menu\n/stats : statistiques\n/leaderboard : classement\n/name TonPseudo : changer ton pseudo\n/cancel : arrêter un examen\n\nRéponds avec trois éléments séparés par des tirets.\nPendant un examen, clique sur ⏭️ Passer pour passer une question.", parse_mode=ParseMode.MARKDOWN, reply_markup=back_keyboard())
+    elif data=="help": await query.edit_message_text("❓ *AIDE*\n\n/start : menu\n/stats : statistiques\n/leaderboard : classement\n/name TonPseudo : changer ton pseudo\n/voix go went gone : écouter un verbe\n/cancel : arrêter un examen\n\nRéponds avec trois éléments séparés par des tirets.\nPendant un examen, clique sur 🔊 pour écouter, ⏭️ Passer pour passer une question.", parse_mode=ParseMode.MARKDOWN, reply_markup=back_keyboard())
     elif data=="revision": await query.edit_message_text("📚 *CHOISIS UN GROUPE DE RÉVISION*\n\nChaque fiche te présente des verbes à apprendre.", parse_mode=ParseMode.MARKDOWN, reply_markup=group_keyboard("rev", include_all=True))
-    elif data.startswith("rev_"): await send_revision(query.message, uid, data.split("_",1)[1])
+    elif data.startswith("rev_"): await send_revision(query.message, uid, data.split("_",1)[1], context=context)
     elif data=="examen": await query.edit_message_text("📝 *CHOISIS TON EXAMEN*\n\nLes questions sont mélangées et ta note est calculée sur 20.", parse_mode=ParseMode.MARKDOWN, reply_markup=group_keyboard("exam", include_all=True))
     elif data.startswith("exam_"):
         pool=get_exam_pool(uid, data.split("_",1)[1])
@@ -371,8 +417,8 @@ def keep_alive():
 def main():
     if not TOKEN: raise SystemExit("BOT_TOKEN manquant. Définis la variable d'environnement BOT_TOKEN.")
     app: Application = ApplicationBuilder().token(TOKEN).build()
-    app.add_handler(CommandHandler("start", start)); app.add_handler(CommandHandler("help", help_command)); app.add_handler(CommandHandler("stats", stats_command)); app.add_handler(CommandHandler("leaderboard", leaderboard_command)); app.add_handler(CommandHandler("name", name_command)); app.add_handler(CommandHandler("cancel", cancel_command)); app.add_handler(CallbackQueryHandler(button_handler)); app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, check_answer)); app.add_error_handler(error_handler)
-    logger.info("Coach English PRO MAX V5.2 démarré.")
+    app.add_handler(CommandHandler("start", start)); app.add_handler(CommandHandler("help", help_command)); app.add_handler(CommandHandler("stats", stats_command)); app.add_handler(CommandHandler("leaderboard", leaderboard_command)); app.add_handler(CommandHandler("name", name_command)); app.add_handler(CommandHandler("cancel", cancel_command)); app.add_handler(CommandHandler("voix", voix_command)); app.add_handler(CallbackQueryHandler(button_handler)); app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, check_answer)); app.add_error_handler(error_handler)
+    logger.info("Coach English PRO MAX V5.3 démarré.")
     keep_alive()
     app.run_polling(drop_pending_updates=True)
 if __name__ == "__main__": main()
