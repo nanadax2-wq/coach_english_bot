@@ -1,5 +1,5 @@
 """
-COACH ENGLISH PRO MAX V5.1 - RENDER / H24 - 100% LIVRE - 165 VERBES
+COACH ENGLISH PRO MAX V5.1 - RENDER / H24 - 100% LIVRE - 165 VERBES - FIX TRADUCTIONS DOUBLES
 """
 from __future__ import annotations
 import json, logging, os, random, re, tempfile, threading, unicodedata
@@ -296,7 +296,18 @@ async def check_answer(update, context):
     if "current" not in context.user_data: await update.effective_message.reply_text("Tape /start pour ouvrir le menu."); return
     parts=split_answer(raw)
     if len(parts)!=3: await update.effective_message.reply_text("⚠️ Il faut donner exactement 3 éléments séparés par des tirets.\nExemple : `went - gone - aller`", parse_mode=ParseMode.MARKDOWN); return
-    verb=context.user_data["current"]; mode=context.user_data["mode"]; correct=answer_is_correct(parts, verb, mode)
+    verb=context.user_data["current"]; mode=context.user_data["mode"]
+    if mode=="fr":
+        base_reponse = normalize(parts[0])
+        for v in VERBS:
+            if normalize(v["base"])==base_reponse:
+                trad_demandee = normalize(context.user_data["current"]["fr"].split("/")[0].strip())
+                trad_candidat = normalize(v["fr"].split("/")[0].strip())
+                if trad_demandee==trad_candidat:
+                    verb=v
+                    context.user_data["current"]=v
+                    break
+    correct=answer_is_correct(parts, verb, mode)
     if correct: context.user_data["score"]+=1; await update.effective_message.reply_text("✅ Excellent ! +10 points")
     else: await update.effective_message.reply_text(f"❌ Pas tout à fait.\n✅ Réponse attendue : *{escape_md(correct_answer_text(verb, mode))}*", parse_mode=ParseMode.MARKDOWN)
     context.user_data["q"]+=1; context.user_data["index"]+=1
