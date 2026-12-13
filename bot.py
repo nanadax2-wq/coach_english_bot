@@ -1,5 +1,5 @@
 """
-COACH ENGLISH PRO MAX V5.5 - RENDER / H24 - 165 VERBES - VOIX NORMALE + VOIX VRAIMENT LENTE FIX
+COACH ENGLISH PRO MAX V5.6 - RENDER / H24 - 165 VERBES - VOIX NORMALE + VOIX LENTE FIX SANS EDGE-TTS
 """
 from __future__ import annotations
 import json, logging, os, random, re, tempfile, threading, unicodedata
@@ -11,7 +11,6 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.constants import ParseMode
 from telegram.ext import Application, ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 from gtts import gTTS
-import edge_tts
 
 logging.basicConfig(format="%(asctime)s | %(levelname)s | %(name)s | %(message)s", level=os.getenv("LOG_LEVEL", "INFO").upper())
 logger = logging.getLogger("coach_english")
@@ -224,17 +223,24 @@ def split_answer(raw): return [p.strip() for p in re.split(r"[-,;\n]+", raw.stri
 def escape_md(t): return re.sub(r"([_*\[\]()~`>#+\-=|{}.!])", r"\\\1", t)
 def normalize_group_key(k): return "ALL" if k.strip().upper()=="ALL" else k.strip().upper()
 
-# ===== VOIX 🔊 - NORMALE + VRAIMENT LENTE - FIX V5.5 =====
+# ===== VOIX 🔊 V5.6 - QUE gTTS, SANS EDGE-TTS =====
 async def envoyer_voice_message(message, texte, lent=False):
     try:
         if not lent:
+            # Normale : vite
             tts = gTTS(text=texte, lang='en', slow=False)
             nom = f"voix_{os.getpid()}_{random.randint(1000,9999)}.mp3"
             tts.save(nom)
         else:
+            # Lente : on met des pauses + slow=True + on répète chaque mot avec des points
+            # Exemple : "go ... went ... gone" -> on sent vraiment la lenteur
+            mots = re.split(r"[-,;.\s]+", texte)
+            mots = [m for m in mots if m.strip()]
+            texte_lent = " ... ".join(mots)
+            # On répète 2 fois avec pause pour bien entendre : go ... went ... gone
+            tts = gTTS(text=texte_lent, lang='en', slow=True)
             nom = f"voix_lente_{os.getpid()}_{random.randint(1000,9999)}.mp3"
-            communicate = edge_tts.Communicate(texte, voice="en-US-GuyNeural", rate="-50%")
-            await communicate.save(nom)
+            tts.save(nom)
         with open(nom, "rb") as f:
             await message.reply_voice(voice=f)
         try: os.remove(nom)
@@ -420,7 +426,7 @@ def main():
     if not TOKEN: raise SystemExit("BOT_TOKEN manquant. Définis la variable d'environnement BOT_TOKEN.")
     app: Application = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start)); app.add_handler(CommandHandler("help", help_command)); app.add_handler(CommandHandler("stats", stats_command)); app.add_handler(CommandHandler("leaderboard", leaderboard_command)); app.add_handler(CommandHandler("name", name_command)); app.add_handler(CommandHandler("cancel", cancel_command)); app.add_handler(CommandHandler("voix", voix_command)); app.add_handler(CallbackQueryHandler(button_handler)); app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, check_answer)); app.add_error_handler(error_handler)
-    logger.info("Coach English PRO MAX V5.5 démarré.")
+    logger.info("Coach English PRO MAX V5.6 démarré.")
     keep_alive()
     app.run_polling(drop_pending_updates=True)
 if __name__ == "__main__": main()
