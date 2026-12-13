@@ -6,6 +6,7 @@ import json, logging, os, random, re, tempfile, threading, unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.constants import ParseMode
 from telegram.ext import Application, ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
@@ -234,9 +235,26 @@ async def button_handler(update, context):
         await query.edit_message_text(f"📊 *TES STATISTIQUES*\n\n🏆 Record : *{user['best']}/20*\n📝 Examens : *{user['total_exams']}*\n✅ Réponses : *{correct}/{total}*\n🎯 Précision : *{acc}%*\n⭐ Points : *{user['points']}*", parse_mode=ParseMode.MARKDOWN, reply_markup=back_keyboard())
     elif data=="leaderboard": await send_leaderboard(query.message)
 async def error_handler(update, context): logger.exception("Erreur", exc_info=context.error)
+
+# --- Serveur web pour Render gratuit (Web Service) ---
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Bot is running!")
+    def log_message(self, format, *args):
+        return
+
+def keep_alive():
+    port = int(os.environ.get("PORT", 10000))
+    server = HTTPServer(("0.0.0.0", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
 def main():
     if not TOKEN: raise SystemExit("BOT_TOKEN manquant. Définis la variable d'environnement BOT_TOKEN.")
     app: Application = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start)); app.add_handler(CommandHandler("help", help_command)); app.add_handler(CommandHandler("stats", stats_command)); app.add_handler(CommandHandler("leaderboard", leaderboard_command)); app.add_handler(CommandHandler("name", name_command)); app.add_handler(CommandHandler("cancel", cancel_command)); app.add_handler(CallbackQueryHandler(button_handler)); app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, check_answer)); app.add_error_handler(error_handler)
-    logger.info("Coach English PRO MAX V5.1 démarré."); app.run_polling(drop_pending_updates=True)
+    logger.info("Coach English PRO MAX V5.1 démarré.")
+    keep_alive()
+    app.run_polling(drop_pending_updates=True)
 if __name__ == "__main__": main()
