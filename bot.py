@@ -1,27 +1,58 @@
 """
-COACH ENGLISH PRO MAX V5.7 - RENDER / H24 - 165 VERBES
-VOIX NORMALE + VOIX LENTE (gTTS) - FIX AUDIO V5.8
+Coach English PRO MAX V6.0
+Bot Telegram d'apprentissage des verbes irréguliers anglais.
+
+Fonctionnalités : révision par groupes, examens notés sur 20, statistiques,
+classement, prononciation (Edge-TTS) en vitesse normale et lente.
+
+Variables d'environnement :
+    BOT_TOKEN   (obligatoire)  token fourni par @BotFather
+    DATA_FILE   (optionnel)    fichier de données, défaut : user_data.json
+    LOG_LEVEL   (optionnel)    niveau de logs, défaut : INFO
+    PORT        (optionnel)    port du serveur de santé (Render), défaut : 10000
+    TTS_VOICE   (optionnel)    voix Edge-TTS, défaut : en-US-AriaNeural
 """
 
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import contextlib
+import html
 import json
 import logging
 import os
-from pathlib import Path
 import random
 import re
 import tempfile
 import threading
-from typing import Any
+import time
 import unicodedata
+from collections import OrderedDict
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
+from pathlib import Path
+from typing import Any
 
-from gtts import gTTS
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.constants import ParseMode
+try:  # .env facultatif : en production (Render) les variables viennent de l'hébergeur
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ImportError:
+    pass
+
+import edge_tts
+from telegram import (
+    BotCommand,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    Update,
+)
+from telegram.constants import ChatAction, ParseMode
+from telegram.error import BadRequest, TelegramError
 from telegram.ext import (
     Application,
     ApplicationBuilder,
@@ -32,17 +63,39 @@ from telegram.ext import (
     filters,
 )
 
+# ============================================================================
+# Configuration
+# ============================================================================
+
 logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     level=os.getenv("LOG_LEVEL", "INFO").upper(),
 )
+# httpx journalise chaque URL d'appel, qui contient le token du bot : on la coupe.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger("coach_english")
 
 TOKEN = os.getenv("BOT_TOKEN", "").strip()
 DATA_FILE = Path(os.getenv("DATA_FILE", "user_data.json"))
-DATA_LOCK = threading.RLock()
+TTS_VOICE = os.getenv("TTS_VOICE", "en-US-AriaNeural")
+
 QUIZ_SIZE = 10
+REVISION_SIZE = 10
 LEADERBOARD_SIZE = 10
+POINTS_PER_ANSWER = 10
+MAX_NAME_LENGTH = 24
+
+TTS_MAX_CHARS = 400
+TTS_TIMEOUT = 20.0  # secondes, par tentative
+TTS_RETRIES = 2
+TTS_CACHE_SIZE = 256
+VOICE_COOLDOWN = 2.0  # secondes entre deux demandes vocales d'un même utilisateur
+VOICE_COMMAND_MAX = 120
+
+# ============================================================================
+# Verbes : base, prétérit, participe passé, traduction, groupe (1 à 5)
+# ============================================================================
 
 VERBS: list[dict[str, Any]] = [
     {"base": "awake", "past": "awoke", "pp": ["awoken"], "fr": "se réveiller", "group": "3"},
@@ -93,7 +146,7 @@ VERBS: list[dict[str, Any]] = [
     {"base": "forget", "past": "forgot", "pp": ["forgotten"], "fr": "oublier", "group": "3"},
     {"base": "forgive", "past": "forgave", "pp": ["forgiven"], "fr": "pardonner", "group": "3"},
     {"base": "freeze", "past": "froze", "pp": ["frozen"], "fr": "geler", "group": "3"},
-    {"base": "get", "past": "got", "pp": ["got"], "fr": "avoir", "group": "3"},
+    {"base": "get", "past": "got", "pp": ["got"], "fr": "obtenir / recevoir", "group": "2"},
     {"base": "give", "past": "gave", "pp": ["given"], "fr": "donner", "group": "3"},
     {"base": "go", "past": "went", "pp": ["gone"], "fr": "aller", "group": "5"},
     {"base": "grind", "past": "ground", "pp": ["ground"], "fr": "moudre / broyer", "group": "2"},
@@ -115,7 +168,7 @@ VERBS: list[dict[str, Any]] = [
     {"base": "learn", "past": "learnt", "pp": ["learnt"], "fr": "apprendre", "group": "2"},
     {"base": "leave", "past": "left", "pp": ["left"], "fr": "laisser / partir", "group": "2"},
     {"base": "lend", "past": "lent", "pp": ["lent"], "fr": "prêter", "group": "2"},
-    {"base": "let", "past": "let", "pp": ["let"], "fr": "laisser / Permettre", "group": "1"},
+    {"base": "let", "past": "let", "pp": ["let"], "fr": "laisser / permettre", "group": "1"},
     {"base": "lie", "past": "lay", "pp": ["lain"], "fr": "être étendu", "group": "5"},
     {"base": "light", "past": "lit", "pp": ["lit"], "fr": "allumer / éclairer", "group": "2"},
     {"base": "lose", "past": "lost", "pp": ["lost"], "fr": "perdre", "group": "2"},
@@ -208,8 +261,125 @@ GROUP_NAMES: dict[str, str] = {
     "4": "4️⃣ Modèle I – A – U",
     "5": "5️⃣ Autres verbes irréguliers",
 }
+ALL_GROUPS = "ALL"
 
-def _empty_user() -> dict[str, Any]:
+# Variantes également acceptées (britannique / américain, formes régulières).
+ALT_PAST: dict[str, list[str]] = {
+    "burn": ["burned"], "dream": ["dreamed"], "dwell": ["dwelled"],
+    "kneel": ["kneeled"], "lean": ["leaned"], "leap": ["leaped"],
+    "learn": ["learned"], "light": ["lighted"], "smell": ["smelled"],
+    "speed": ["speeded"], "spell": ["spelled"], "spill": ["spilled"],
+    "spoil": ["spoiled"], "spit": ["spit"], "shoe": ["shoed"],
+}
+ALT_PP: dict[str, list[str]] = {
+    "burn": ["burned"], "dream": ["dreamed"], "dwell": ["dwelled"],
+    "kneel": ["kneeled"], "lean": ["leaned"], "leap": ["leaped"],
+    "learn": ["learned"], "light": ["lighted"], "smell": ["smelled"],
+    "speed": ["speeded"], "spell": ["spelled"], "spill": ["spilled"],
+    "spoil": ["spoiled"], "spit": ["spit"], "shoe": ["shoed"],
+    "get": ["gotten"], "show": ["showed"], "sew": ["sewed"], "sow": ["sowed"],
+    "swell": ["swelled"], "shear": ["sheared"], "saw": ["sawed"],
+}
+
+
+def _prepare_verbs() -> None:
+    """Ajoute à chaque verbe la liste complète des formes acceptées."""
+    for verb in VERBS:
+        base = verb["base"]
+        verb["past_all"] = [verb["past"], *[f for f in ALT_PAST.get(base, []) if f != verb["past"]]]
+        verb["pp_all"] = [*verb["pp"], *[f for f in ALT_PP.get(base, []) if f not in verb["pp"]]]
+
+
+_prepare_verbs()
+
+
+# ============================================================================
+# Utilitaires de texte
+# ============================================================================
+
+_PARENTHESES = re.compile(r"\s*\([^)]*\)")
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def esc(value: object) -> str:
+    """Échappe un texte pour le mode HTML de Telegram."""
+    return html.escape(str(value), quote=False)
+
+
+def normalize(value: str) -> str:
+    cleaned = value.strip().lower().replace("’", "'").replace("‘", "'")
+    decomposed = unicodedata.normalize("NFD", cleaned)
+    without_accents = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return " ".join(without_accents.split())
+
+
+def accepted_forms(value: str) -> set[str]:
+    """'lier / attacher' -> {'lier', 'attacher'} ; 'offrir (un prix)' -> aussi 'offrir'."""
+    forms: set[str] = set()
+    for part in value.split("/"):
+        for variant in (part, _PARENTHESES.sub("", part)):
+            normalized = normalize(variant)
+            if normalized:
+                forms.add(normalized)
+    return forms
+
+
+def matches(user_input: str, expected: Iterable[str]) -> bool:
+    answer = normalize(user_input)
+    return any(answer in accepted_forms(item) for item in expected)
+
+
+def split_answer(raw: str) -> list[str]:
+    return [part.strip() for part in re.split(r"[-–—,;\n]+", raw.strip()) if part.strip()]
+
+
+def first_fr(verb: dict[str, Any]) -> str:
+    return verb["fr"].split("/")[0].strip()
+
+
+def fmt_past(verb: dict[str, Any]) -> str:
+    return "/".join(verb["past_all"])
+
+
+def fmt_pp(verb: dict[str, Any]) -> str:
+    return "/".join(verb["pp_all"])
+
+
+def normalize_group_key(key: str) -> str | None:
+    cleaned = key.strip().upper()
+    if cleaned == ALL_GROUPS or cleaned in GROUP_NAMES:
+        return cleaned
+    return None
+
+
+def verbs_for(group_key: str) -> list[dict[str, Any]]:
+    if group_key == ALL_GROUPS:
+        return list(VERBS)
+    return [v for v in VERBS if v["group"] == group_key]
+
+
+def draw_cycle(
+    verbs: list[dict[str, Any]], seen: set[str], size: int
+) -> tuple[list[dict[str, Any]], set[str]]:
+    """Tire `size` verbes jamais vus ; quand le cycle est fini, complète et recommence."""
+    fresh = [v for v in verbs if v["base"] not in seen]
+    random.shuffle(fresh)
+    batch = fresh[:size]
+    if len(batch) < size:
+        chosen = {v["base"] for v in batch}
+        extra = [v for v in verbs if v["base"] not in chosen]
+        random.shuffle(extra)
+        batch += extra[: size - len(batch)]
+        seen = set()
+    return batch, seen | {v["base"] for v in batch}
+
+
+# ============================================================================
+# Stockage des données utilisateurs
+# ============================================================================
+
+
+def new_user_record() -> dict[str, Any]:
     return {
         "display_name": "",
         "username": "",
@@ -224,135 +394,198 @@ def _empty_user() -> dict[str, Any]:
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
 
-def load_data() -> dict[str, Any]:
-    if not DATA_FILE.exists():
-        return {}
-    try:
-        content = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-        return content if isinstance(content, dict) else {}
-    except Exception:
-        logger.exception("Erreur lors du chargement de %s", DATA_FILE)
-        return {}
 
-DB: dict[str, Any] = load_data()
+class Storage:
+    """Base JSON : lecture au démarrage, écriture atomique sans bloquer la boucle asyncio."""
 
-def save_data() -> None:
-    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with DATA_LOCK:
-        fd, tmp = tempfile.mkstemp(prefix=".user_", suffix=".tmp", dir=str(DATA_FILE.parent))
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._io_lock = threading.Lock()
+        self._save_lock: asyncio.Lock | None = None
+        self.data: dict[str, Any] = self._load()
+
+    def _load(self) -> dict[str, Any]:
+        if not self.path.exists():
+            return {}
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                json.dump(DB, stream, ensure_ascii=False, indent=2)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(tmp, DATA_FILE)
-        except Exception:
+            content = json.loads(self.path.read_text(encoding="utf-8"))
+            if not isinstance(content, dict):
+                raise ValueError("la racine du JSON doit être un objet")
+            return content
+        except (OSError, ValueError):
+            logger.exception("Fichier de données illisible : %s", self.path)
+            backup = self.path.with_name(f"{self.path.name}.corrupt-{int(time.time())}")
+            with contextlib.suppress(OSError):
+                self.path.replace(backup)
+                logger.error("Ancien fichier conservé sous %s", backup)
+            return {}
+
+    def user(self, uid: int | str) -> dict[str, Any]:
+        key = str(uid)
+        record = self.data.get(key)
+        if not isinstance(record, dict):
+            record = self.data[key] = new_user_record()
+        for field_name, default in new_user_record().items():
+            record.setdefault(field_name, default)
+        return record
+
+    async def save(self) -> None:
+        if self._save_lock is None:
+            self._save_lock = asyncio.Lock()
+        async with self._save_lock:
+            payload = json.dumps(self.data, ensure_ascii=False, indent=2)
+            await asyncio.to_thread(self._write, payload)
+
+    def _write(self, payload: str) -> None:
+        with self._io_lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(prefix=".user_", suffix=".tmp", dir=self.path.parent)
             try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            raise
+                with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                    stream.write(payload)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(tmp, self.path)
+            except BaseException:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp)
+                raise
 
-def get_user(uid: int | str) -> dict[str, Any]:
-    key = str(uid)
-    with DATA_LOCK:
-        if key not in DB or not isinstance(DB[key], dict):
-            DB[key] = _empty_user()
-        for field, default_val in _empty_user().items():
-            DB[key].setdefault(field, default_val)
-        return DB[key]
 
-def update_profile(tg_user: Any, save: bool = False) -> dict[str, Any]:
-    user = get_user(tg_user.id)
+storage = Storage(DATA_FILE)
+
+
+async def touch_user(tg_user: Any) -> dict[str, Any]:
+    """Crée / met à jour le profil de l'utilisateur Telegram."""
+    user = storage.user(tg_user.id)
     changed = False
     username = tg_user.username or ""
-    if username != user.get("username"):
+    if user["username"] != username:
         user["username"] = username
         changed = True
-    if not user.get("display_name"):
-        user["display_name"] = (tg_user.first_name or "Apprenant")[:24]
+    if not user["display_name"]:
+        user["display_name"] = (tg_user.first_name or "Apprenant")[:MAX_NAME_LENGTH]
         changed = True
-    if changed and save:
-        save_data()
+    if changed:
+        await storage.save()
     return user
 
-def normalize(value: str) -> str:
-    cleaned = value.strip().lower().replace("’", "'").replace("‘", "'")
-    decomposed = unicodedata.normalize("NFD", cleaned)
-    without_accents = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
-    return " ".join(without_accents.split())
 
-def accepted_forms(value: str) -> set[str]:
-    return {normalize(part) for part in value.split("/") if normalize(part)}
+# ============================================================================
+# Voix (Edge-TTS)
+# ============================================================================
 
-def accepts(user_input: str, expected: str | list[str]) -> bool:
-    candidates = expected if isinstance(expected, list) else [expected]
-    allowed: set[str] = set()
-    for item in candidates:
-        allowed.update(accepted_forms(item))
-    return normalize(user_input) in allowed
 
-def accepts_fr(user_input: str, expected_fr: str) -> bool:
-    return normalize(user_input) in accepted_forms(expected_fr)
+class VoiceUnavailable(Exception):
+    """Le service de synthèse vocale n'a pas pu produire d'audio."""
 
-def display_pp(verb: dict[str, Any]) -> str:
-    return "/".join(verb["pp"])
 
-def split_answer(raw: str) -> list[str]:
-    return [part.strip() for part in re.split(r"[-,;\n]+", raw.strip()) if part.strip()]
+_tts_cache: OrderedDict[tuple[str, bool], bytes] = OrderedDict()
 
-def escape_md(text: str) -> str:
-    return re.sub(r"([_*\[\]()~`>#+\-=|{}.!])", r"\\\1", text)
 
-def normalize_group_key(key: str) -> str:
-    cleaned = key.strip().upper()
-    return "ALL" if cleaned == "ALL" else cleaned
+def prepare_tts_text(text: str, slow: bool) -> str:
+    text = " ".join(text.split())
+    if slow:
+        words = [w for w in re.split(r"[\s,;.\-–—]+", text) if w]
+        text = " ... ".join(words)
+    return text[:TTS_MAX_CHARS].strip()
 
-def _synthesizer_mp3(text: str, slow: bool, output_path: str) -> None:
-    tts = gTTS(text=text, lang="en", slow=slow)
-    tts.save(output_path)
 
-# ===== VOIX 🔊 V5.8 FIX - gTTS MP3 -> reply_audio + texte coupé =====
-async def envoyer_voice_message(message: Any, texte: str, lent: bool = False) -> None:
-    tmp_path: str | None = None
+async def _stream_tts(text: str, slow: bool) -> bytes:
+    communicate = edge_tts.Communicate(text, TTS_VOICE, rate="-35%" if slow else "-5%")
+    audio = bytearray()
+    async for chunk in communicate.stream():
+        if chunk["type"] == "audio":
+            audio.extend(chunk["data"])
+    return bytes(audio)
+
+
+async def synthesize(text: str, slow: bool = False) -> bytes:
+    """Retourne le MP3 du texte (avec cache mémoire, timeout et nouvelle tentative)."""
+    spoken = prepare_tts_text(text, slow)
+    if not spoken:
+        raise VoiceUnavailable("texte vide")
+
+    key = (spoken, slow)
+    cached = _tts_cache.get(key)
+    if cached is not None:
+        _tts_cache.move_to_end(key)
+        return cached
+
+    last_error: BaseException | None = None
+    for attempt in range(1, TTS_RETRIES + 1):
+        try:
+            audio = await asyncio.wait_for(_stream_tts(spoken, slow), timeout=TTS_TIMEOUT)
+            if audio:
+                _tts_cache[key] = audio
+                while len(_tts_cache) > TTS_CACHE_SIZE:
+                    _tts_cache.popitem(last=False)
+                return audio
+            last_error = RuntimeError("audio vide")
+        except Exception as exc:  # timeout, réseau, WebSocket refusé par Microsoft...
+            last_error = exc
+        logger.warning("TTS tentative %d/%d échouée : %r", attempt, TTS_RETRIES, last_error)
+        if attempt < TTS_RETRIES:
+            await asyncio.sleep(attempt)
+    raise VoiceUnavailable(repr(last_error)) from last_error
+
+
+async def send_voice(
+    message: Message, context: ContextTypes.DEFAULT_TYPE, text: str, slow: bool = False
+) -> None:
+    now = time.monotonic()
+    last = context.user_data.get("last_voice")
+    if last is not None and now - last < VOICE_COOLDOWN:
+        await message.reply_text("⏳ Un instant, laisse-moi finir l'audio précédent.")
+        return
+    context.user_data["last_voice"] = now
+
     try:
-        if lent:
-            mots = [mot for mot in re.split(r"[-,;.\s]+", texte) if mot.strip()]
-            texte_a_lire = " ... ".join(mots) if mots else texte
-            slow_mode = True
-        else:
-            texte_a_lire = texte
-            slow_mode = False
+        with contextlib.suppress(TelegramError):
+            await message.chat.send_action(ChatAction.RECORD_VOICE)
+        audio = await synthesize(text, slow)
+        await message.reply_audio(
+            audio=BytesIO(audio),
+            filename="prononciation.mp3",
+            title="Prononciation",
+            performer="Coach English",
+        )
+    except Exception:
+        logger.exception("Envoi vocal impossible | texte=%r", text)
+        await message.reply_text("⚠️ Impossible d'envoyer la voix pour le moment. Réessaie dans une minute.")
 
-        # FIX 1 : gTTS bloque sur les longs textes sur Render -> on limite à 400 caractères
-        texte_a_lire = texte_a_lire[:400].strip()
-        if not texte_a_lire:
-            texte_a_lire = texte
 
-        with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp_file:
-            tmp_path = tmp_file.name
+# ============================================================================
+# Claviers et messages
+# ============================================================================
 
-        await asyncio.to_thread(_synthesizer_mp3, texte_a_lire, slow_mode, tmp_path)
+HELP_TEXT = (
+    "❓ <b>AIDE / HELP</b>\n\n"
+    "/start — menu principal\n"
+    "/stats — tes statistiques\n"
+    "/leaderboard — classement\n"
+    "/name TonPseudo — modifier ton nom public\n"
+    "/voix go went gone — écouter une prononciation\n"
+    "/cancel — annuler l'examen en cours\n"
+    "/help — cette aide\n\n"
+    "<b>Format des réponses en examen</b>\n"
+    "Si le bot affiche <b>GO</b> : <code>went - gone - aller</code>\n"
+    "Si le bot affiche <b>ALLER</b> : <code>go - went - gone</code>\n\n"
+    "Envoie 1, 2, 3, 4 ou 5 pour ouvrir directement une fiche de révision.\n"
+    "Pendant un examen : 🔊 pour écouter, ⏭️ pour passer une question."
+)
 
-        if not tmp_path or not os.path.exists(tmp_path) or os.path.getsize(tmp_path) == 0:
-            raise RuntimeError("Le fichier MP3 généré par gTTS est vide ou introuvable.")
+WELCOME_TEXT = (
+    "👋 <b>Bienvenue dans Coach English PRO MAX !</b>\n\n"
+    "Ton coach bilingue pour maîtriser les verbes irréguliers.\n\n"
+    "📚 <b>Révision</b> : apprendre par groupes\n"
+    "📝 <b>Examen</b> : tester ton niveau, note sur 20\n"
+    "📊 <b>Statistiques</b> : suivre tes progrès\n"
+    "🏆 <b>Classement</b> : te comparer aux autres apprenants\n"
+    "🔊 <b>Voix</b> : écouter la prononciation de chaque verbe\n\n"
+    "Choose an option below and let's learn!"
+)
 
-        # FIX 2 : gTTS = MP3, donc on utilise reply_audio et PAS reply_voice (qui veut du OGG)
-        with open(tmp_path, "rb") as audio_stream:
-            await message.reply_audio(
-                audio=audio_stream,
-                filename="prononciation.mp3",
-                title="Prononciation",
-            )
-    except Exception as e:
-        logger.exception("Erreur lors de la génération ou de l'envoi vocal (lent=%s, texte=%r) : %s", lent, texte, e)
-        await message.reply_text("⚠️ Impossible d'envoyer la voix pour le moment. Réessaie dans 1 min.")
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            try:
-                os.remove(tmp_path)
-            except OSError:
-                logger.warning("Impossible de supprimer le fichier temporaire %s", tmp_path)
 
 def main_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
@@ -365,477 +598,534 @@ def main_keyboard() -> InlineKeyboardMarkup:
         ]
     )
 
-def group_keyboard(prefix: str, include_all: bool = False) -> InlineKeyboardMarkup:
-    rows = [
-        [InlineKeyboardButton(GROUP_NAMES[key], callback_data=f"{prefix}_{key}")]
-        for key in GROUP_NAMES
-    ]
-    if include_all:
-        rows.append([InlineKeyboardButton("🎲 Tous les verbes / All verbs", callback_data=f"{prefix}_ALL")])
+
+def group_keyboard(prefix: str) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(name, callback_data=f"{prefix}:{key}")] for key, name in GROUP_NAMES.items()]
+    rows.append([InlineKeyboardButton("🎲 Tous les verbes / All verbs", callback_data=f"{prefix}:{ALL_GROUPS}")])
     rows.append([InlineKeyboardButton("🏠 Menu principal", callback_data="home")])
     return InlineKeyboardMarkup(rows)
 
-def back_keyboard(dest: str = "home") -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Retour", callback_data=dest)]])
 
-def skip_keyboard() -> InlineKeyboardMarkup:
+def back_keyboard(destination: str = "home") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Retour", callback_data=destination)]])
+
+
+def revision_keyboard(group_key: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("🔊 Écouter", callback_data="ecouter_exam")],
-            [InlineKeyboardButton("🐢 Écouter lentement", callback_data="ecouter_exam_lent")],
-            [InlineKeyboardButton("⏭️ Passer / Next", callback_data="skip")],
-        ]
-    )
-
-def clear_session_data(context: ContextTypes.DEFAULT_TYPE) -> None:
-    for key in ("pool", "index", "score", "q", "current", "mode", "total", "seen_fr"):
-        context.user_data.pop(key, None)
-
-async def show_home(target: Any, context: ContextTypes.DEFAULT_TYPE, edit: bool = False) -> None:
-    clear_session_data(context)
-    msg = (
-        "👋 *Bienvenue dans Coach English PRO MAX !*\n\n"
-        "Ton coach bilingue pour maîtriser les verbes irréguliers.\n\n"
-        "📚 *Révision* : apprendre par groupes\n"
-        "📝 *Examen* : tester ton niveau et obtenir une note sur 20\n"
-        "📊 *Statistiques* : suivre tes progrès\n"
-        "🏆 *Classement* : comparer les points des apprenants\n"
-        "🔊 *Voix* : écoute la prononciation de chaque verbe\n\n"
-        "Choose an option below and let's learn!"
-    )
-    if edit:
-        await target.edit_message_text(msg, parse_mode=ParseMode.MARKDOWN, reply_markup=main_keyboard())
-    else:
-        await target.reply_text(msg, parse_mode=ParseMode.MARKDOWN, reply_markup=main_keyboard())
-
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    update_profile(update.effective_user, save=True)
-    await show_home(update.effective_message, context)
-
-async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.effective_message.reply_text(
-        "❓ *AIDE / HELP*\n\n"
-        "/start — Menu principal\n"
-        "/stats — Tes statistiques\n"
-        "/leaderboard — Classement\n"
-        "/name TonPseudo — Modifier ton nom\n"
-        "/cancel — Annuler un examen\n"
-        "/voix go went gone — Écouter un verbe\n"
-        "/help — Aide\n\n"
-        "Si le bot affiche GO : `went - gone - aller`\n"
-        "Si le bot affiche ALLER : `go - went - gone`\n\n"
-        "Tu peux aussi envoyer 1, 2, 3, 4 ou 5 pour réviser.\n"
-        "Pendant un examen, clique sur 🔊 pour écouter, ou ⏭️ Passer pour passer une question.",
-        parse_mode=ParseMode.MARKDOWN,
-    )
-
-async def voix_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not context.args:
-        await update.effective_message.reply_text("Écris : /voix go went gone")
-        return
-    texte = " - ".join(context.args)
-    await update.effective_message.reply_text(f"🎧 {texte}")
-    await envoyer_voice_message(update.effective_message, texte, lent=False)
-
-async def cancel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    clear_session_data(context)
-    await update.effective_message.reply_text("✅ Exercice annulé. Tes statistiques sont conservées.")
-
-async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    user = update_profile(update.effective_user, save=True)
-    total = int(user["total_questions"])
-    correct = int(user["correct_answers"])
-    acc = round(correct / total * 100) if total else 0
-    await update.effective_message.reply_text(
-        f"📊 *TES STATISTIQUES*\n\n"
-        f"🏆 Meilleure note : *{user['best']}/20*\n"
-        f"📝 Examens : *{user['total_exams']}*\n"
-        f"✅ Bonnes réponses : *{correct}/{total}*\n"
-        f"🎯 Précision : *{acc}%*\n"
-        f"⭐ Points : *{user['points']}*\n"
-        f"📌 Dernière note : *{user['last_score']}/20*",
-        parse_mode=ParseMode.MARKDOWN,
-    )
-
-async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await send_leaderboard(update.effective_message)
-
-async def name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    new_name = " ".join(context.args).strip()
-    if not new_name:
-        await update.effective_message.reply_text("Utilisation : /name TonPseudo")
-        return
-    if len(new_name) > 24:
-        await update.effective_message.reply_text("Ton pseudo doit contenir 24 caractères maximum.")
-        return
-    user = update_profile(update.effective_user)
-    user["display_name"] = new_name
-    save_data()
-    await update.effective_message.reply_text(f"✅ Ton nom public est maintenant : {escape_md(new_name)}")
-
-async def send_leaderboard(message: Any) -> None:
-    ranked: list[tuple[int, int, int, str]] = []
-    for _, data in DB.items():
-        if not isinstance(data, dict):
-            continue
-        pts = int(data.get("points", 0) or 0)
-        if pts > 0:
-            ranked.append(
-                (
-                    pts,
-                    int(data.get("best", 0)),
-                    int(data.get("total_exams", 0)),
-                    data.get("display_name") or data.get("username") or "Apprenant",
-                )
-            )
-    ranked.sort(key=lambda r: (r[0], r[1], r[2]), reverse=True)
-    if not ranked:
-        await message.reply_text("🏆 Le classement est encore vide. Termine un examen pour gagner des points !")
-        return
-    lines = ["🏆 *TOP DES APPRENANTS*\n"]
-    medals = ["🥇", "🥈", "🥉"]
-    for idx, (pts, best, exams, name) in enumerate(ranked[:LEADERBOARD_SIZE]):
-        prefix = medals[idx] if idx < 3 else f"{idx + 1}."
-        lines.append(f"{prefix} *{escape_md(name)}* — {pts} pts | record {best}/20 | {exams} examens")
-    lines.append("\n⭐ 10 points par bonne réponse.")
-    await message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN)
-
-def get_revision_batch(uid: int | str, gk: str, size: int = 10) -> list[dict[str, Any]]:
-    group_key = normalize_group_key(gk)
-    user = get_user(uid)
-    verbs = [v for v in VERBS if group_key == "ALL" or v["group"] == group_key]
-    seen = set(user["seen_rev"].get(group_key, []))
-    rem = [v for v in verbs if v["base"] not in seen]
-    if len(rem) < min(3, len(verbs)):
-        seen.clear()
-        rem = verbs.copy()
-    random.shuffle(rem)
-    batch = rem[:size]
-    user["seen_rev"][group_key] = list(seen.union(v["base"] for v in batch))
-    save_data()
-    return batch
-
-async def send_revision(
-    message: Any,
-    uid: int | str,
-    gk: str,
-    context: ContextTypes.DEFAULT_TYPE | None = None,
-) -> None:
-    group_key = normalize_group_key(gk)
-    batch = get_revision_batch(uid, group_key)
-    title = "Tous les verbes" if group_key == "ALL" else GROUP_NAMES[group_key]
-    lines = [f"📚 *{escape_md(title)}*", "", "Base — Past — Past participle — Français", ""]
-    for verb in batch:
-        lines.append(
-            f"• *{escape_md(verb['base'])}* — {escape_md(verb['past'])} — "
-            f"{escape_md(display_pp(verb))} — {escape_md(verb['fr'])}"
-        )
-    lines.extend(["", "👉 Appuie encore sur le même groupe pour découvrir d'autres verbes."])
-
-    if context is not None:
-        context.user_data["dernier_batch"] = " . ".join(
-            f"{verb['base']} {verb['past']} {verb['pp'][0]}" for verb in batch
-        )
-
-    keyboard = InlineKeyboardMarkup(
-        [
-            [InlineKeyboardButton("🔊 Écouter ces verbes", callback_data="ecouter_revision")],
-            [InlineKeyboardButton("🐢 Écouter lentement", callback_data="ecouter_revision_lent")],
+            [InlineKeyboardButton("🔊 Écouter ces verbes", callback_data="say:rev:0")],
+            [InlineKeyboardButton("🐢 Écouter lentement", callback_data="say:rev:1")],
+            [InlineKeyboardButton("🔁 10 autres verbes", callback_data=f"rev:{group_key}")],
             [InlineKeyboardButton("🔙 Retour", callback_data="revision")],
         ]
     )
-    await message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN, reply_markup=keyboard)
 
-def get_exam_pool(uid: int | str, gk: str) -> list[dict[str, Any]]:
-    group_key = normalize_group_key(gk)
-    user = get_user(uid)
-    verbs = [v for v in VERBS if group_key == "ALL" or v["group"] == group_key]
-    seen = set(user["seen_exam"].get(group_key, []))
-    rem = [v for v in verbs if v["base"] not in seen]
-    if len(rem) < min(5, len(verbs)):
-        seen.clear()
-        rem = verbs.copy()
-    random.shuffle(rem)
-    pool = rem[: min(QUIZ_SIZE, len(rem))]
-    user["seen_exam"][group_key] = list(seen.union(v["base"] for v in pool))
-    save_data()
-    return pool
 
-def answer_is_correct(parts: list[str], verb: dict[str, Any], mode: str) -> bool:
-    if len(parts) != 3:
-        return False
-    if mode == "base":
-        return (
-            accepts(parts[0], verb["past"])
-            and accepts(parts[1], verb["pp"])
-            and accepts_fr(parts[2], verb["fr"])
-        )
-    return (
-        normalize(parts[0]) == normalize(verb["base"])
-        and accepts(parts[1], verb["past"])
-        and accepts(parts[2], verb["pp"])
+def question_keyboard(question_index: int) -> InlineKeyboardMarkup:
+    """Le numéro de question est dans le callback : un vieux bouton ne touche pas la question suivante."""
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("🔊 Écouter", callback_data=f"say:exam:0:{question_index}")],
+            [InlineKeyboardButton("🐢 Écouter lentement", callback_data=f"say:exam:1:{question_index}")],
+            [InlineKeyboardButton("⏭️ Passer / Next", callback_data=f"skip:{question_index}")],
+        ]
     )
 
-def correct_answer_text(verb: dict[str, Any], mode: str) -> str:
-    if mode == "base":
-        return f"{verb['past']} — {display_pp(verb)} — {verb['fr']}"
-    return f"{verb['base']} — {verb['past']} — {display_pp(verb)}"
 
-async def ask_question(message: Any, context: ContextTypes.DEFAULT_TYPE) -> None:
-    pool = context.user_data["pool"]
-    verb = pool[context.user_data["index"]]
-    context.user_data["current"] = verb
-
-    fr_key = normalize(verb["fr"].split("/")[0].strip())
-    seen_fr = context.user_data.get("seen_fr", [])
-    if fr_key in seen_fr:
-        mode = "base"
-    else:
-        mode = random.choice(["base", "fr"])
-        seen_fr.append(fr_key)
-        context.user_data["seen_fr"] = seen_fr
-
-    context.user_data["mode"] = mode
-    num = context.user_data["q"] + 1
-    total = context.user_data["total"]
-
-    if mode == "base":
-        prompt = (
-            f"📝 *Question {num}/{total}*\n\n"
-            f"Verbe : *{escape_md(verb['base'].upper())}*\n\n"
-            f"Donne : *Past — Past participle — Traduction*\n"
-            f"Exemple : `went - gone - aller`"
-        )
-    else:
-        frd = verb["fr"].split("/")[0].strip()
-        prompt = (
-            f"📝 *Question {num}/{total}*\n\n"
-            f"Traduction : *{escape_md(frd.upper())}*\n\n"
-            f"Donne : *Base — Past — Past participle*\n"
-            f"Exemple : `go - went - gone`"
-        )
-    await message.reply_text(prompt, parse_mode=ParseMode.MARKDOWN, reply_markup=skip_keyboard())
-
-async def finish_exam(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    score = int(context.user_data["score"])
-    total = int(context.user_data["total"])
-    mark = round(score / total * 20) if total else 0
-    user = get_user(update.effective_user.id)
-    user["total_exams"] += 1
-    user["last_score"] = mark
-    user["total_questions"] += total
-    user["correct_answers"] += score
-    user["points"] += score * 10
-    is_new_record = mark > int(user["best"])
-    if is_new_record:
-        user["best"] = mark
-    save_data()
-
-    rec_line = "🏆 *NOUVEAU RECORD !*" if is_new_record else f"🏆 Ton record : *{user['best']}/20*"
-    reply_markup = InlineKeyboardMarkup(
+def end_exam_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
         [
             [InlineKeyboardButton("🔄 Nouvel examen", callback_data="examen")],
             [InlineKeyboardButton("🏆 Classement", callback_data="leaderboard")],
             [InlineKeyboardButton("🏠 Menu principal", callback_data="home")],
         ]
     )
-    await update.effective_message.reply_text(
-        f"🏁 *EXAMEN TERMINÉ !*\n\n"
-        f"📊 Note : *{mark}/20*\n"
-        f"✅ Réponses : *{score}/{total}*\n"
-        f"⭐ Points : *{score * 10}*\n"
-        f"{rec_line}\n\n"
-        f"Continue à t'entraîner !",
-        parse_mode=ParseMode.MARKDOWN,
-        reply_markup=reply_markup,
+
+
+async def send(message: Message, text: str, **kwargs: Any) -> Message:
+    kwargs.setdefault("parse_mode", ParseMode.HTML)
+    return await message.reply_text(text, **kwargs)
+
+
+async def safe_edit(query: Any, text: str, **kwargs: Any) -> None:
+    kwargs.setdefault("parse_mode", ParseMode.HTML)
+    try:
+        await query.edit_message_text(text, **kwargs)
+    except BadRequest as exc:
+        if "message is not modified" not in str(exc).lower():
+            raise
+
+
+def render_stats(user: dict[str, Any]) -> str:
+    total = int(user["total_questions"])
+    correct = int(user["correct_answers"])
+    accuracy = round(correct / total * 100) if total else 0
+    return (
+        "📊 <b>TES STATISTIQUES</b>\n\n"
+        f"🏆 Meilleure note : <b>{user['best']}/20</b>\n"
+        f"📌 Dernière note : <b>{user['last_score']}/20</b>\n"
+        f"📝 Examens : <b>{user['total_exams']}</b>\n"
+        f"✅ Bonnes réponses : <b>{correct}/{total}</b>\n"
+        f"🎯 Précision : <b>{accuracy}%</b>\n"
+        f"⭐ Points : <b>{user['points']}</b>"
     )
-    clear_session_data(context)
 
-async def check_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    raw = update.effective_message.text or ""
-    if not raw.strip():
-        return
-    uid = update.effective_user.id
-    update_profile(update.effective_user)
 
-    if "current" not in context.user_data and raw.strip() in {"1", "2", "3", "4", "5"}:
-        await send_revision(update.effective_message, uid, raw.strip(), context=context)
-        return
-
-    if "current" not in context.user_data:
-        await update.effective_message.reply_text("Tape /start pour ouvrir le menu.")
+async def send_leaderboard(message: Message) -> None:
+    ranked: list[tuple[int, int, int, str]] = []
+    for record in list(storage.data.values()):
+        if not isinstance(record, dict):
+            continue
+        points = int(record.get("points", 0) or 0)
+        if points > 0:
+            name = record.get("display_name") or record.get("username") or "Apprenant"
+            ranked.append((points, int(record.get("best", 0)), int(record.get("total_exams", 0)), name))
+    if not ranked:
+        await send(message, "🏆 Le classement est encore vide. Termine un examen pour gagner des points !")
         return
 
-    parts = split_answer(raw)
+    ranked.sort(key=lambda row: row[:3], reverse=True)
+    medals = ["🥇", "🥈", "🥉"]
+    lines = ["🏆 <b>TOP DES APPRENANTS</b>\n"]
+    for idx, (points, best, exams, name) in enumerate(ranked[:LEADERBOARD_SIZE]):
+        rank = medals[idx] if idx < len(medals) else f"{idx + 1}."
+        lines.append(f"{rank} <b>{esc(name)}</b> — {points} pts | record {best}/20 | {exams} examens")
+    lines.append(f"\n⭐ {POINTS_PER_ANSWER} points par bonne réponse.")
+    await send(message, "\n".join(lines))
+
+
+# ============================================================================
+# Révision
+# ============================================================================
+
+
+async def send_revision(
+    message: Message, user_id: int, group_key: str, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    user = storage.user(user_id)
+    seen = set(user["seen_rev"].get(group_key, []))
+    batch, seen = draw_cycle(verbs_for(group_key), seen, REVISION_SIZE)
+    user["seen_rev"][group_key] = sorted(seen)
+    await storage.save()
+
+    title = "Tous les verbes" if group_key == ALL_GROUPS else GROUP_NAMES[group_key]
+    lines = [f"📚 <b>{esc(title)}</b>", "", "Base — Past — Past participle — Français", ""]
+    for verb in batch:
+        lines.append(
+            f"• <b>{esc(verb['base'])}</b> — {esc(fmt_past(verb))} — {esc(fmt_pp(verb))} — {esc(verb['fr'])}"
+        )
+    lines += ["", "👉 Appuie sur « 10 autres verbes » pour continuer."]
+
+    context.user_data["last_batch"] = " . ".join(
+        f"{v['base']} {v['past_all'][0]} {v['pp_all'][0]}" for v in batch
+    )
+    await send(message, "\n".join(lines), reply_markup=revision_keyboard(group_key))
+
+
+# ============================================================================
+# Examen
+# ============================================================================
+
+
+@dataclass
+class ExamSession:
+    pool: list[dict[str, Any]]
+    index: int = 0
+    score: int = 0
+    mode: str = "base"  # "base" : on donne le verbe anglais ; "fr" : on donne la traduction
+    seen_fr: set[str] = field(default_factory=set)
+
+    @property
+    def total(self) -> int:
+        return len(self.pool)
+
+    @property
+    def current(self) -> dict[str, Any]:
+        return self.pool[self.index]
+
+    @property
+    def finished(self) -> bool:
+        return self.index >= self.total
+
+
+def expected_text(verb: dict[str, Any], mode: str) -> str:
+    if mode == "base":
+        return f"{fmt_past(verb)} — {fmt_pp(verb)} — {verb['fr']}"
+    return f"{verb['base']} — {fmt_past(verb)} — {fmt_pp(verb)}"
+
+
+def grade(session: ExamSession, parts: list[str]) -> tuple[bool, str]:
+    """Retourne (réponse correcte ?, texte de la réponse attendue)."""
+    verb = session.current
+    if session.mode == "base":
+        ok = (
+            len(parts) == 3
+            and matches(parts[0], verb["past_all"])
+            and matches(parts[1], verb["pp_all"])
+            and matches(parts[2], [verb["fr"]])
+        )
+        return ok, expected_text(verb, "base")
+
+    # Mode traduction : plusieurs verbes peuvent partager la même traduction (voler, faire, dire...).
+    asked = normalize(first_fr(verb))
+    candidates = [verb] + [v for v in VERBS if v is not verb and normalize(first_fr(v)) == asked]
+    ok = len(parts) == 3 and any(
+        normalize(parts[0]) == normalize(v["base"])
+        and matches(parts[1], v["past_all"])
+        and matches(parts[2], v["pp_all"])
+        for v in candidates
+    )
+    return ok, "  ou  ".join(expected_text(v, "fr") for v in candidates)
+
+
+async def ask_question(message: Message, session: ExamSession) -> None:
+    verb = session.current
+    fr_key = normalize(first_fr(verb))
+    if fr_key in session.seen_fr:
+        session.mode = "base"
+    else:
+        session.mode = random.choice(["base", "fr"])
+        session.seen_fr.add(fr_key)
+
+    number = session.index + 1
+    if session.mode == "base":
+        prompt = (
+            f"📝 <b>Question {number}/{session.total}</b>\n\n"
+            f"Verbe : <b>{esc(verb['base'].upper())}</b>\n\n"
+            "Donne : <b>Past — Past participle — Traduction</b>\n"
+            "Exemple : <code>went - gone - aller</code>"
+        )
+    else:
+        prompt = (
+            f"📝 <b>Question {number}/{session.total}</b>\n\n"
+            f"Traduction : <b>{esc(first_fr(verb).upper())}</b>\n\n"
+            "Donne : <b>Base — Past — Past participle</b>\n"
+            "Exemple : <code>go - went - gone</code>"
+        )
+    await send(message, prompt, reply_markup=question_keyboard(session.index))
+
+
+async def finish_exam(message: Message, tg_user: Any, context: ContextTypes.DEFAULT_TYPE) -> None:
+    session: ExamSession = context.user_data.pop("exam")
+    total = session.total
+    mark = int(session.score * 20 / total + 0.5) if total else 0
+
+    user = storage.user(tg_user.id)
+    user["total_exams"] += 1
+    user["last_score"] = mark
+    user["total_questions"] += total
+    user["correct_answers"] += session.score
+    user["points"] += session.score * POINTS_PER_ANSWER
+    new_record = mark > int(user["best"])
+    if new_record:
+        user["best"] = mark
+    await storage.save()
+
+    record_line = "🏆 <b>NOUVEAU RECORD !</b>" if new_record else f"🏆 Ton record : <b>{user['best']}/20</b>"
+    await send(
+        message,
+        "🏁 <b>EXAMEN TERMINÉ !</b>\n\n"
+        f"📊 Note : <b>{mark}/20</b>\n"
+        f"✅ Réponses : <b>{session.score}/{total}</b>\n"
+        f"⭐ Points : <b>{session.score * POINTS_PER_ANSWER}</b>\n"
+        f"{record_line}\n\n"
+        "Continue à t'entraîner !",
+        reply_markup=end_exam_keyboard(),
+    )
+
+
+async def advance_exam(message: Message, tg_user: Any, context: ContextTypes.DEFAULT_TYPE) -> None:
+    session: ExamSession = context.user_data["exam"]
+    if session.finished:
+        await finish_exam(message, tg_user, context)
+    else:
+        await ask_question(message, session)
+
+
+async def start_exam(
+    query: Any, user_id: int, group_key: str, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    user = storage.user(user_id)
+    seen = set(user["seen_exam"].get(group_key, []))
+    pool, seen = draw_cycle(verbs_for(group_key), seen, QUIZ_SIZE)
+    user["seen_exam"][group_key] = sorted(seen)
+    await storage.save()
+
+    session = ExamSession(pool=pool)
+    context.user_data["exam"] = session
+    await safe_edit(query, "🚀 Examen lancé ! Réponds directement dans le chat.")
+    await ask_question(query.message, session)
+
+
+# ============================================================================
+# Commandes
+# ============================================================================
+
+
+async def show_home(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    context.user_data.pop("exam", None)
+    await send(update.effective_message, WELCOME_TEXT, reply_markup=main_keyboard())
+
+
+async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await touch_user(update.effective_user)
+    await show_home(update, context)
+
+
+async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await send(update.effective_message, HELP_TEXT)
+
+
+async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = await touch_user(update.effective_user)
+    await send(update.effective_message, render_stats(user))
+
+
+async def cmd_leaderboard(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await send_leaderboard(update.effective_message)
+
+
+async def cmd_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    new_name = " ".join(_CONTROL_CHARS.sub("", " ".join(context.args)).split())
+    if not new_name:
+        await send(message, "Utilisation : <code>/name TonPseudo</code>")
+        return
+    if len(new_name) > MAX_NAME_LENGTH:
+        await send(message, f"Ton pseudo doit contenir {MAX_NAME_LENGTH} caractères maximum.")
+        return
+    user = await touch_user(update.effective_user)
+    user["display_name"] = new_name
+    await storage.save()
+    await send(message, f"✅ Ton nom public est maintenant : <b>{esc(new_name)}</b>")
+
+
+async def cmd_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if context.user_data.pop("exam", None) is None:
+        await send(update.effective_message, "Aucun examen en cours.")
+        return
+    await send(update.effective_message, "✅ Examen annulé. Tes statistiques sont conservées.")
+
+
+async def cmd_voix(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    if not context.args:
+        await send(message, "Écris par exemple : <code>/voix go went gone</code>")
+        return
+    text = ", ".join(context.args) if len(context.args) <= 4 else " ".join(context.args)
+    if len(text) > VOICE_COMMAND_MAX:
+        await send(message, f"Texte trop long ({VOICE_COMMAND_MAX} caractères maximum).")
+        return
+    await send(message, f"🎧 {esc(text)}")
+    await send_voice(message, context, text)
+
+
+# ============================================================================
+# Réponses texte (examen) et boutons
+# ============================================================================
+
+
+async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    text = (message.text or "").strip()
+    if not text:
+        return
+    await touch_user(update.effective_user)
+
+    session: ExamSession | None = context.user_data.get("exam")
+    if session is None:
+        if text in GROUP_NAMES:
+            await send_revision(message, update.effective_user.id, text, context)
+        else:
+            await send(message, "Tape /start pour ouvrir le menu.")
+        return
+
+    parts = split_answer(text)
     if len(parts) != 3:
-        await update.effective_message.reply_text(
+        await send(
+            message,
             "⚠️ Il faut donner exactement 3 éléments séparés par des tirets.\n"
-            "Exemple : `went - gone - aller`",
-            parse_mode=ParseMode.MARKDOWN,
+            "Exemple : <code>went - gone - aller</code>",
         )
         return
 
-    verb = context.user_data["current"]
-    mode = context.user_data["mode"]
-    if mode == "fr":
-        base_reponse = normalize(parts[0])
-        for candidate in VERBS:
-            if normalize(candidate["base"]) == base_reponse:
-                trad_demandee = normalize(context.user_data["current"]["fr"].split("/")[0].strip())
-                trad_candidat = normalize(candidate["fr"].split("/")[0].strip())
-                if trad_demandee == trad_candidat:
-                    verb = candidate
-                    context.user_data["current"] = candidate
-                    break
-
-    if answer_is_correct(parts, verb, mode):
-        context.user_data["score"] += 1
-        await update.effective_message.reply_text("✅ Excellent ! +10 points")
+    correct, expected = grade(session, parts)
+    if correct:
+        session.score += 1
+        await send(message, "✅ Excellent !")
     else:
-        await update.effective_message.reply_text(
-            f"❌ Pas tout à fait.\n✅ Réponse attendue : *{escape_md(correct_answer_text(verb, mode))}*",
-            parse_mode=ParseMode.MARKDOWN,
-        )
+        await send(message, f"❌ Pas tout à fait.\n✅ Réponse attendue : <b>{esc(expected)}</b>")
 
-    context.user_data["q"] += 1
-    context.user_data["index"] += 1
-    if context.user_data["q"] >= context.user_data["total"]:
-        await finish_exam(update, context)
-    else:
-        await ask_question(update.effective_message, context)
+    session.index += 1
+    await advance_exam(message, update.effective_user, context)
 
-async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+
+def _int_arg(args: list[str], position: int) -> int | None:
+    try:
+        return int(args[position])
+    except (IndexError, ValueError):
+        return None
+
+
+async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     await query.answer()
-    uid = query.from_user.id
-    update_profile(query.from_user)
-    data = query.data or ""
-
-    if data == "home":
-        await show_home(query, context, edit=True)
-    elif data in ("ecouter_revision", "ecouter_revision_lent"):
-        texte = context.user_data.get("dernier_batch", "go went gone")
-        lent = data == "ecouter_revision_lent"
-        await envoyer_voice_message(query.message, texte, lent=lent)
-    elif data in ("ecouter_exam", "ecouter_exam_lent"):
-        verb = context.user_data.get("current")
-        if verb:
-            texte = f"{verb['base']} - {verb['past']} - {verb['pp'][0]}"
-            lent = data == "ecouter_exam_lent"
-            await envoyer_voice_message(query.message, texte, lent=lent)
-        else:
-            await query.message.reply_text("Aucune question en cours.")
-    elif data == "skip":
-        if "current" not in context.user_data:
-            await query.message.reply_text("Aucun examen en cours. Tape /start pour commencer.")
-            return
-        verb = context.user_data["current"]
-        mode = context.user_data["mode"]
-        await query.message.reply_text(
-            f"⏭️ Question passée. 0 point.\n✅ Réponse : *{escape_md(correct_answer_text(verb, mode))}*",
-            parse_mode=ParseMode.MARKDOWN,
-        )
-        context.user_data["q"] += 1
-        context.user_data["index"] += 1
-        if context.user_data["q"] >= context.user_data["total"]:
-            await finish_exam(update, context)
-        else:
-            await ask_question(query.message, context)
-    elif data == "help":
-        await query.edit_message_text(
-            "❓ *AIDE*\n\n"
-            "/start : menu\n"
-            "/stats : statistiques\n"
-            "/leaderboard : classement\n"
-            "/name TonPseudo : changer ton pseudo\n"
-            "/voix go went gone : écouter un verbe\n"
-            "/cancel : arrêter un examen\n\n"
-            "Réponds avec trois éléments séparés par des tirets.\n"
-            "Pendant un examen, clique sur 🔊 pour écouter, ⏭️ Passer pour passer une question.",
-            parse_mode=ParseMode.MARKDOWN,
-            reply_markup=back_keyboard(),
-        )
-    elif data == "revision":
-        await query.edit_message_text(
-            "📚 *CHOISIS UN GROUPE DE RÉVISION*\n\nChaque fiche te présente des verbes à apprendre.",
-            parse_mode=ParseMode.MARKDOWN,
-            reply_markup=group_keyboard("rev", include_all=True),
-        )
-    elif data.startswith("rev_"):
-        await send_revision(query.message, uid, data.split("_", 1)[1], context=context)
-    elif data == "examen":
-        await query.edit_message_text(
-            "📝 *CHOISIS TON EXAMEN*\n\nLes questions sont mélangées et ta note est calculée sur 20.",
-            parse_mode=ParseMode.MARKDOWN,
-            reply_markup=group_keyboard("exam", include_all=True),
-        )
-    elif data.startswith("exam_"):
-        pool = get_exam_pool(uid, data.split("_", 1)[1])
-        if not pool:
-            await query.edit_message_text("Aucun verbe disponible.", reply_markup=back_keyboard())
-            return
-        clear_session_data(context)
-        context.user_data["pool"] = pool
-        context.user_data["index"] = 0
-        context.user_data["score"] = 0
-        context.user_data["q"] = 0
-        context.user_data["total"] = len(pool)
-        context.user_data["seen_fr"] = []
-        await query.edit_message_text("🚀 Examen lancé ! Réponds directement dans le chat.")
-        await ask_question(query.message, context)
-    elif data == "stats":
-        user = get_user(uid)
-        total = int(user["total_questions"])
-        correct = int(user["correct_answers"])
-        acc = round(correct / total * 100) if total else 0
-        await query.edit_message_text(
-            f"📊 *TES STATISTIQUES*\n\n"
-            f"🏆 Record : *{user['best']}/20*\n"
-            f"📝 Examens : *{user['total_exams']}*\n"
-            f"✅ Réponses : *{correct}/{total}*\n"
-            f"🎯 Précision : *{acc}%*\n"
-            f"⭐ Points : *{user['points']}*",
-            parse_mode=ParseMode.MARKDOWN,
-            reply_markup=back_keyboard(),
-        )
-    elif data == "leaderboard":
-        await send_leaderboard(query.message)
-
-async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
-    logger.exception("Erreur non gérée dans le bot", exc_info=context.error)
-
-class HealthHandler(BaseHTTPRequestHandler):
-    def do_GET(self) -> None:
-        self.send_response(200)
-        self.end_headers()
-        self.wfile.write(b"Bot is running!")
-
-    def log_message(self, format: str, *args: Any) -> None:
+    message = query.message
+    if not isinstance(message, Message):  # message trop ancien : Telegram ne le rend plus accessible
         return
 
-def keep_alive() -> None:
-    port = int(os.environ.get("PORT", 10000))
-    server = HTTPServer(("0.0.0.0", port), HealthHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    tg_user = query.from_user
+    await touch_user(tg_user)
+    action, *args = (query.data or "").split(":")
+    session: ExamSession | None = context.user_data.get("exam")
+
+    if action == "home":
+        context.user_data.pop("exam", None)
+        await safe_edit(query, WELCOME_TEXT, reply_markup=main_keyboard())
+
+    elif action == "help":
+        await safe_edit(query, HELP_TEXT, reply_markup=back_keyboard())
+
+    elif action == "stats":
+        await safe_edit(query, render_stats(storage.user(tg_user.id)), reply_markup=back_keyboard())
+
+    elif action == "leaderboard":
+        await send_leaderboard(message)
+
+    elif action == "revision":
+        await safe_edit(
+            query,
+            "📚 <b>CHOISIS UN GROUPE DE RÉVISION</b>\n\nChaque fiche présente 10 verbes à apprendre.",
+            reply_markup=group_keyboard("rev"),
+        )
+
+    elif action == "examen":
+        await safe_edit(
+            query,
+            "📝 <b>CHOISIS TON EXAMEN</b>\n\nLes questions sont mélangées et ta note est calculée sur 20.",
+            reply_markup=group_keyboard("exam"),
+        )
+
+    elif action == "rev":
+        group_key = normalize_group_key(args[0]) if args else None
+        if group_key:
+            await send_revision(message, tg_user.id, group_key, context)
+
+    elif action == "exam":
+        group_key = normalize_group_key(args[0]) if args else None
+        if group_key:
+            await start_exam(query, tg_user.id, group_key, context)
+
+    elif action == "say":
+        slow = bool(args[1:2]) and args[1] == "1"
+        if args[:1] == ["rev"]:
+            text = context.user_data.get("last_batch")
+            if text:
+                await send_voice(message, context, text, slow)
+            else:
+                await send(message, "Ouvre d'abord une fiche de révision.")
+        elif args[:1] == ["exam"]:
+            if session is None or _int_arg(args, 2) != session.index:
+                return  # bouton d'une question déjà terminée
+            verb = session.current
+            await send_voice(message, context, f"{verb['base']}, {verb['past_all'][0]}, {verb['pp_all'][0]}", slow)
+
+    elif action == "skip":
+        if session is None or _int_arg(args, 0) != session.index:
+            return  # bouton d'une question déjà terminée
+        _, expected = grade(session, [])
+        await send(message, f"⏭️ Question passée. 0 point.\n✅ Réponse : <b>{esc(expected)}</b>")
+        session.index += 1
+        await advance_exam(message, tg_user, context)
+
+
+async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    logger.error("Erreur non gérée", exc_info=context.error)
+    if isinstance(update, Update) and update.effective_message:
+        with contextlib.suppress(TelegramError):
+            await update.effective_message.reply_text("⚠️ Une erreur est survenue. Réessaie, ou tape /start.")
+
+
+# ============================================================================
+# Serveur de santé (Render / UptimeRobot) et démarrage
+# ============================================================================
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def _respond(self, body: bool) -> None:
+        payload = b"Bot is running!"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        if body:
+            self.wfile.write(payload)
+
+    def do_GET(self) -> None:
+        self._respond(body=True)
+
+    def do_HEAD(self) -> None:
+        self._respond(body=False)
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - signature imposée
+        return
+
+
+def start_health_server() -> ThreadingHTTPServer:
+    port = int(os.getenv("PORT", "10000"))
+    server = ThreadingHTTPServer(("0.0.0.0", port), HealthHandler)
+    threading.Thread(target=server.serve_forever, name="health-server", daemon=True).start()
+    logger.info("Serveur de santé sur le port %d", port)
+    return server
+
+
+async def post_init(app: Application) -> None:
+    await app.bot.set_my_commands(
+        [
+            BotCommand("start", "Menu principal"),
+            BotCommand("stats", "Mes statistiques"),
+            BotCommand("leaderboard", "Classement"),
+            BotCommand("voix", "Écouter un verbe : /voix go went gone"),
+            BotCommand("name", "Changer mon pseudo"),
+            BotCommand("cancel", "Annuler l'examen"),
+            BotCommand("help", "Aide"),
+        ]
+    )
+
 
 def main() -> None:
     if not TOKEN:
         raise SystemExit("BOT_TOKEN manquant. Définis la variable d'environnement BOT_TOKEN.")
-    app: Application = ApplicationBuilder().token(TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("help", help_command))
-    app.add_handler(CommandHandler("stats", stats_command))
-    app.add_handler(CommandHandler("leaderboard", leaderboard_command))
-    app.add_handler(CommandHandler("name", name_command))
-    app.add_handler(CommandHandler("cancel", cancel_command))
-    app.add_handler(CommandHandler("voix", voix_command))
-    app.add_handler(CallbackQueryHandler(button_handler))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, check_answer))
-    app.add_error_handler(error_handler)
 
-    logger.info("Coach English PRO MAX V5.8 démarré.")
-    keep_alive()
-    app.run_polling(drop_pending_updates=True)
+    app = (
+        ApplicationBuilder()
+        .token(TOKEN)
+        .connect_timeout(10)
+        .read_timeout(20)
+        .write_timeout(30)  # envoi des fichiers audio
+        .pool_timeout(10)
+        .post_init(post_init)
+        .build()
+    )
+    app.add_handler(CommandHandler("start", cmd_start))
+    app.add_handler(CommandHandler("help", cmd_help))
+    app.add_handler(CommandHandler("stats", cmd_stats))
+    app.add_handler(CommandHandler("leaderboard", cmd_leaderboard))
+    app.add_handler(CommandHandler("name", cmd_name))
+    app.add_handler(CommandHandler("cancel", cmd_cancel))
+    app.add_handler(CommandHandler("voix", cmd_voix))
+    app.add_handler(CallbackQueryHandler(on_button))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE, on_text))
+    app.add_error_handler(on_error)
+
+    server = start_health_server()
+    logger.info("Coach English PRO MAX V6.0 démarré (%d verbes).", len(VERBS))
+    try:
+        app.run_polling(drop_pending_updates=True, allowed_updates=["message", "callback_query"])
+    finally:
+        server.shutdown()
+        server.server_close()
+
 
 if __name__ == "__main__":
     main()
