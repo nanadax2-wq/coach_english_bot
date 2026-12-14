@@ -1,6 +1,6 @@
 """
 COACH ENGLISH PRO MAX V5.7 - RENDER / H24 - 165 VERBES
-VOIX NORMALE + VOIX LENTE (gTTS)
+VOIX NORMALE + VOIX LENTE (gTTS) - FIX AUDIO V5.8
 """
 
 from __future__ import annotations
@@ -209,7 +209,6 @@ GROUP_NAMES: dict[str, str] = {
     "5": "5️⃣ Autres verbes irréguliers",
 }
 
-
 def _empty_user() -> dict[str, Any]:
     return {
         "display_name": "",
@@ -225,7 +224,6 @@ def _empty_user() -> dict[str, Any]:
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
 
-
 def load_data() -> dict[str, Any]:
     if not DATA_FILE.exists():
         return {}
@@ -236,9 +234,7 @@ def load_data() -> dict[str, Any]:
         logger.exception("Erreur lors du chargement de %s", DATA_FILE)
         return {}
 
-
 DB: dict[str, Any] = load_data()
-
 
 def save_data() -> None:
     DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -257,7 +253,6 @@ def save_data() -> None:
                 pass
             raise
 
-
 def get_user(uid: int | str) -> dict[str, Any]:
     key = str(uid)
     with DATA_LOCK:
@@ -266,7 +261,6 @@ def get_user(uid: int | str) -> dict[str, Any]:
         for field, default_val in _empty_user().items():
             DB[key].setdefault(field, default_val)
         return DB[key]
-
 
 def update_profile(tg_user: Any, save: bool = False) -> dict[str, Any]:
     user = get_user(tg_user.id)
@@ -282,17 +276,14 @@ def update_profile(tg_user: Any, save: bool = False) -> dict[str, Any]:
         save_data()
     return user
 
-
 def normalize(value: str) -> str:
     cleaned = value.strip().lower().replace("’", "'").replace("‘", "'")
     decomposed = unicodedata.normalize("NFD", cleaned)
     without_accents = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
     return " ".join(without_accents.split())
 
-
 def accepted_forms(value: str) -> set[str]:
     return {normalize(part) for part in value.split("/") if normalize(part)}
-
 
 def accepts(user_input: str, expected: str | list[str]) -> bool:
     candidates = expected if isinstance(expected, list) else [expected]
@@ -301,34 +292,27 @@ def accepts(user_input: str, expected: str | list[str]) -> bool:
         allowed.update(accepted_forms(item))
     return normalize(user_input) in allowed
 
-
 def accepts_fr(user_input: str, expected_fr: str) -> bool:
     return normalize(user_input) in accepted_forms(expected_fr)
-
 
 def display_pp(verb: dict[str, Any]) -> str:
     return "/".join(verb["pp"])
 
-
 def split_answer(raw: str) -> list[str]:
     return [part.strip() for part in re.split(r"[-,;\n]+", raw.strip()) if part.strip()]
 
-
 def escape_md(text: str) -> str:
     return re.sub(r"([_*\[\]()~`>#+\-=|{}.!])", r"\\\1", text)
-
 
 def normalize_group_key(key: str) -> str:
     cleaned = key.strip().upper()
     return "ALL" if cleaned == "ALL" else cleaned
 
-
 def _synthesizer_mp3(text: str, slow: bool, output_path: str) -> None:
     tts = gTTS(text=text, lang="en", slow=slow)
     tts.save(output_path)
 
-
-# ===== VOIX 🔊 V5.7 - gTTS NON BLOQUANT + NETTOYAGE FIABLE =====
+# ===== VOIX 🔊 V5.8 FIX - gTTS MP3 -> reply_audio + texte coupé =====
 async def envoyer_voice_message(message: Any, texte: str, lent: bool = False) -> None:
     tmp_path: str | None = None
     try:
@@ -340,6 +324,11 @@ async def envoyer_voice_message(message: Any, texte: str, lent: bool = False) ->
             texte_a_lire = texte
             slow_mode = False
 
+        # FIX 1 : gTTS bloque sur les longs textes sur Render -> on limite à 400 caractères
+        texte_a_lire = texte_a_lire[:400].strip()
+        if not texte_a_lire:
+            texte_a_lire = texte
+
         with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tmp_file:
             tmp_path = tmp_file.name
 
@@ -348,18 +337,22 @@ async def envoyer_voice_message(message: Any, texte: str, lent: bool = False) ->
         if not tmp_path or not os.path.exists(tmp_path) or os.path.getsize(tmp_path) == 0:
             raise RuntimeError("Le fichier MP3 généré par gTTS est vide ou introuvable.")
 
+        # FIX 2 : gTTS = MP3, donc on utilise reply_audio et PAS reply_voice (qui veut du OGG)
         with open(tmp_path, "rb") as audio_stream:
-            await message.reply_voice(voice=audio_stream)
-    except Exception:
-        logger.exception("Erreur lors de la génération ou de l'envoi vocal (lent=%s, texte=%r)", lent, texte)
-        await message.reply_text("⚠️ Impossible d'envoyer la voix pour le moment. Réessaie.")
+            await message.reply_audio(
+                audio=audio_stream,
+                filename="prononciation.mp3",
+                title="Prononciation",
+            )
+    except Exception as e:
+        logger.exception("Erreur lors de la génération ou de l'envoi vocal (lent=%s, texte=%r) : %s", lent, texte, e)
+        await message.reply_text("⚠️ Impossible d'envoyer la voix pour le moment. Réessaie dans 1 min.")
     finally:
         if tmp_path and os.path.exists(tmp_path):
             try:
                 os.remove(tmp_path)
             except OSError:
                 logger.warning("Impossible de supprimer le fichier temporaire %s", tmp_path)
-
 
 def main_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
@@ -372,7 +365,6 @@ def main_keyboard() -> InlineKeyboardMarkup:
         ]
     )
 
-
 def group_keyboard(prefix: str, include_all: bool = False) -> InlineKeyboardMarkup:
     rows = [
         [InlineKeyboardButton(GROUP_NAMES[key], callback_data=f"{prefix}_{key}")]
@@ -383,10 +375,8 @@ def group_keyboard(prefix: str, include_all: bool = False) -> InlineKeyboardMark
     rows.append([InlineKeyboardButton("🏠 Menu principal", callback_data="home")])
     return InlineKeyboardMarkup(rows)
 
-
 def back_keyboard(dest: str = "home") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Retour", callback_data=dest)]])
-
 
 def skip_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
@@ -397,11 +387,9 @@ def skip_keyboard() -> InlineKeyboardMarkup:
         ]
     )
 
-
 def clear_session_data(context: ContextTypes.DEFAULT_TYPE) -> None:
     for key in ("pool", "index", "score", "q", "current", "mode", "total", "seen_fr"):
         context.user_data.pop(key, None)
-
 
 async def show_home(target: Any, context: ContextTypes.DEFAULT_TYPE, edit: bool = False) -> None:
     clear_session_data(context)
@@ -420,11 +408,9 @@ async def show_home(target: Any, context: ContextTypes.DEFAULT_TYPE, edit: bool 
     else:
         await target.reply_text(msg, parse_mode=ParseMode.MARKDOWN, reply_markup=main_keyboard())
 
-
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     update_profile(update.effective_user, save=True)
     await show_home(update.effective_message, context)
-
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
@@ -443,7 +429,6 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         parse_mode=ParseMode.MARKDOWN,
     )
 
-
 async def voix_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not context.args:
         await update.effective_message.reply_text("Écris : /voix go went gone")
@@ -452,11 +437,9 @@ async def voix_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     await update.effective_message.reply_text(f"🎧 {texte}")
     await envoyer_voice_message(update.effective_message, texte, lent=False)
 
-
 async def cancel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     clear_session_data(context)
     await update.effective_message.reply_text("✅ Exercice annulé. Tes statistiques sont conservées.")
-
 
 async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = update_profile(update.effective_user, save=True)
@@ -474,10 +457,8 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         parse_mode=ParseMode.MARKDOWN,
     )
 
-
 async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await send_leaderboard(update.effective_message)
-
 
 async def name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     new_name = " ".join(context.args).strip()
@@ -491,7 +472,6 @@ async def name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     user["display_name"] = new_name
     save_data()
     await update.effective_message.reply_text(f"✅ Ton nom public est maintenant : {escape_md(new_name)}")
-
 
 async def send_leaderboard(message: Any) -> None:
     ranked: list[tuple[int, int, int, str]] = []
@@ -520,7 +500,6 @@ async def send_leaderboard(message: Any) -> None:
     lines.append("\n⭐ 10 points par bonne réponse.")
     await message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN)
 
-
 def get_revision_batch(uid: int | str, gk: str, size: int = 10) -> list[dict[str, Any]]:
     group_key = normalize_group_key(gk)
     user = get_user(uid)
@@ -535,7 +514,6 @@ def get_revision_batch(uid: int | str, gk: str, size: int = 10) -> list[dict[str
     user["seen_rev"][group_key] = list(seen.union(v["base"] for v in batch))
     save_data()
     return batch
-
 
 async def send_revision(
     message: Any,
@@ -568,7 +546,6 @@ async def send_revision(
     )
     await message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN, reply_markup=keyboard)
 
-
 def get_exam_pool(uid: int | str, gk: str) -> list[dict[str, Any]]:
     group_key = normalize_group_key(gk)
     user = get_user(uid)
@@ -583,7 +560,6 @@ def get_exam_pool(uid: int | str, gk: str) -> list[dict[str, Any]]:
     user["seen_exam"][group_key] = list(seen.union(v["base"] for v in pool))
     save_data()
     return pool
-
 
 def answer_is_correct(parts: list[str], verb: dict[str, Any], mode: str) -> bool:
     if len(parts) != 3:
@@ -600,12 +576,10 @@ def answer_is_correct(parts: list[str], verb: dict[str, Any], mode: str) -> bool
         and accepts(parts[2], verb["pp"])
     )
 
-
 def correct_answer_text(verb: dict[str, Any], mode: str) -> str:
     if mode == "base":
         return f"{verb['past']} — {display_pp(verb)} — {verb['fr']}"
     return f"{verb['base']} — {verb['past']} — {display_pp(verb)}"
-
 
 async def ask_question(message: Any, context: ContextTypes.DEFAULT_TYPE) -> None:
     pool = context.user_data["pool"]
@@ -642,7 +616,6 @@ async def ask_question(message: Any, context: ContextTypes.DEFAULT_TYPE) -> None
         )
     await message.reply_text(prompt, parse_mode=ParseMode.MARKDOWN, reply_markup=skip_keyboard())
 
-
 async def finish_exam(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     score = int(context.user_data["score"])
     total = int(context.user_data["total"])
@@ -677,7 +650,6 @@ async def finish_exam(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         reply_markup=reply_markup,
     )
     clear_session_data(context)
-
 
 async def check_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     raw = update.effective_message.text or ""
@@ -731,7 +703,6 @@ async def check_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         await finish_exam(update, context)
     else:
         await ask_question(update.effective_message, context)
-
 
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
@@ -830,10 +801,8 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     elif data == "leaderboard":
         await send_leaderboard(query.message)
 
-
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     logger.exception("Erreur non gérée dans le bot", exc_info=context.error)
-
 
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
@@ -844,12 +813,10 @@ class HealthHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         return
 
-
 def keep_alive() -> None:
     port = int(os.environ.get("PORT", 10000))
     server = HTTPServer(("0.0.0.0", port), HealthHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-
 
 def main() -> None:
     if not TOKEN:
@@ -866,10 +833,9 @@ def main() -> None:
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, check_answer))
     app.add_error_handler(error_handler)
 
-    logger.info("Coach English PRO MAX V5.7 démarré.")
+    logger.info("Coach English PRO MAX V5.8 démarré.")
     keep_alive()
     app.run_polling(drop_pending_updates=True)
-
 
 if __name__ == "__main__":
     main()
