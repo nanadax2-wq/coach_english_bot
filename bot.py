@@ -1,5 +1,5 @@
 """
-Coach English PRO MAX V6.0
+Coach English PRO MAX V6.1
 Bot Telegram d'apprentissage des verbes irréguliers anglais.
 
 Fonctionnalités : révision par groupes, examens notés sur 20, statistiques,
@@ -79,6 +79,7 @@ logger = logging.getLogger("coach_english")
 TOKEN = os.getenv("BOT_TOKEN", "").strip()
 DATA_FILE = Path(os.getenv("DATA_FILE", "user_data.json"))
 TTS_VOICE = os.getenv("TTS_VOICE", "en-US-AriaNeural")
+TTS_VOICE_FR = os.getenv("TTS_VOICE_FR", "fr-FR-DeniseNeural")
 
 QUIZ_SIZE = 10
 REVISION_SIZE = 10
@@ -480,7 +481,7 @@ class VoiceUnavailable(Exception):
     """Le service de synthèse vocale n'a pas pu produire d'audio."""
 
 
-_tts_cache: OrderedDict[tuple[str, bool], bytes] = OrderedDict()
+_tts_cache: OrderedDict[tuple[str, bool, str], bytes] = OrderedDict()
 
 
 def prepare_tts_text(text: str, slow: bool) -> str:
@@ -491,8 +492,8 @@ def prepare_tts_text(text: str, slow: bool) -> str:
     return text[:TTS_MAX_CHARS].strip()
 
 
-async def _stream_tts(text: str, slow: bool) -> bytes:
-    communicate = edge_tts.Communicate(text, TTS_VOICE, rate="-35%" if slow else "-5%")
+async def _stream_tts(text: str, slow: bool, voice: str) -> bytes:
+    communicate = edge_tts.Communicate(text, voice, rate="-35%" if slow else "-5%")
     audio = bytearray()
     async for chunk in communicate.stream():
         if chunk["type"] == "audio":
@@ -500,13 +501,14 @@ async def _stream_tts(text: str, slow: bool) -> bytes:
     return bytes(audio)
 
 
-async def synthesize(text: str, slow: bool = False) -> bytes:
+async def synthesize(text: str, slow: bool = False, voice: str | None = None) -> bytes:
     """Retourne le MP3 du texte (avec cache mémoire, timeout et nouvelle tentative)."""
     spoken = prepare_tts_text(text, slow)
     if not spoken:
         raise VoiceUnavailable("texte vide")
 
-    key = (spoken, slow)
+    voice = voice or TTS_VOICE
+    key = (spoken, slow, voice)
     cached = _tts_cache.get(key)
     if cached is not None:
         _tts_cache.move_to_end(key)
@@ -515,7 +517,7 @@ async def synthesize(text: str, slow: bool = False) -> bytes:
     last_error: BaseException | None = None
     for attempt in range(1, TTS_RETRIES + 1):
         try:
-            audio = await asyncio.wait_for(_stream_tts(spoken, slow), timeout=TTS_TIMEOUT)
+            audio = await asyncio.wait_for(_stream_tts(spoken, slow, voice), timeout=TTS_TIMEOUT)
             if audio:
                 _tts_cache[key] = audio
                 while len(_tts_cache) > TTS_CACHE_SIZE:
@@ -531,7 +533,11 @@ async def synthesize(text: str, slow: bool = False) -> bytes:
 
 
 async def send_voice(
-    message: Message, context: ContextTypes.DEFAULT_TYPE, text: str, slow: bool = False
+    message: Message,
+    context: ContextTypes.DEFAULT_TYPE,
+    text: str,
+    slow: bool = False,
+    voice: str | None = None,
 ) -> None:
     now = time.monotonic()
     last = context.user_data.get("last_voice")
@@ -543,7 +549,7 @@ async def send_voice(
     try:
         with contextlib.suppress(TelegramError):
             await message.chat.send_action(ChatAction.RECORD_VOICE)
-        audio = await synthesize(text, slow)
+        audio = await synthesize(text, slow, voice)
         await message.reply_audio(
             audio=BytesIO(audio),
             filename="prononciation.mp3",
@@ -1027,8 +1033,12 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         elif args[:1] == ["exam"]:
             if session is None or _int_arg(args, 2) != session.index:
                 return  # bouton d'une question déjà terminée
+            # On ne lit que le mot affiché, jamais la réponse.
             verb = session.current
-            await send_voice(message, context, f"{verb['base']}, {verb['past_all'][0]}, {verb['pp_all'][0]}", slow)
+            if session.mode == "base":
+                await send_voice(message, context, verb["base"], slow)
+            else:
+                await send_voice(message, context, first_fr(verb), slow, voice=TTS_VOICE_FR)
 
     elif action == "skip":
         if session is None or _int_arg(args, 0) != session.index:
@@ -1119,7 +1129,7 @@ def main() -> None:
     app.add_error_handler(on_error)
 
     server = start_health_server()
-    logger.info("Coach English PRO MAX V6.0 démarré (%d verbes).", len(VERBS))
+    logger.info("Coach English PRO MAX V6.1 démarré (%d verbes).", len(VERBS))
     try:
         app.run_polling(drop_pending_updates=True, allowed_updates=["message", "callback_query"])
     finally:
