@@ -10,6 +10,7 @@ TEMPLATES["base.html"] = """<!doctype html>
 <title>{% if title %}{{ title }} – {% endif %}{{ app_name }}</title>
 <meta name="description" content="Les {{ verb_count }} verbes irréguliers anglais : révision, examens notés sur 20, verbes difficiles et classements. Créé par {{ creator }}.">
 <meta name="author" content="{{ creator }}">
+<meta name="copyright" content="© {{ year }} {{ creator }}">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -39,7 +40,7 @@ TEMPLATES["base.html"] = """<!doctype html>
 </main>
 <footer>
  <div class="wrap">
-  <span>Créé par <strong>{{ creator }}</strong></span>
+  <span>© {{ year }} <strong>{{ creator }}</strong>. Tous droits réservés.</span>
   <a href="/a-propos">À propos</a>
   <a href="/aide">Aide</a>
   {% if tg_link %}<a href="{{ tg_link }}" rel="noopener">Bot Telegram</a>{% endif %}
@@ -287,6 +288,7 @@ TEMPLATES["about.html"] = """{% extends "base.html" %}
 <h2 style="margin-top:36px">Créateur</h2>
 <p class="lede" style="margin-bottom:4px">{{ creator }}</p>
 <p class="muted">Conçu, développé et mis en ligne par {{ creator }}. Version {{ version }}.</p>
+<p class="muted small">© {{ year }} {{ creator }}. Tous droits réservés. Le code, le design et l'organisation de ce site et du bot Telegram ne peuvent être copiés ou réutilisés sans autorisation. Les verbes sont issus du livre <em>E.L.L – Grammar</em>, dont les droits appartiennent à ses auteurs.</p>
 <h2 style="margin-top:36px">Confidentialité</h2>
 <p>Le site ne garde que ton pseudo, ton mot de passe (chiffré, jamais lisible) et tes résultats. Ton pseudo apparaît publiquement dans les classements. Il n'y a ni e-mail, ni publicité, ni traceur.</p>
 {% endblock %}
