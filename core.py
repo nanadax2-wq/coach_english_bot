@@ -55,6 +55,25 @@ VERSION = "7.0"
 CREATOR_NAME = (os.getenv("CREATOR_NAME") or "DAX - @Danajos").strip() or "DAX - @Danajos"
 
 ADMIN_IDS = {p.strip() for p in (os.getenv("ADMIN_IDS") or "").split(",") if p.strip().isdigit()}
+
+
+def _contact(env_name: str, default: str) -> str:
+    """Adresse https uniquement (les autres schémas sont ignorés)."""
+    value = (os.getenv(env_name) or default).strip()
+    return value if value.startswith("https://") else ""
+
+
+# Liens du créateur (modifiables par variables d'environnement)
+CONTACTS: list[tuple[str, str]] = [
+    (label, url)
+    for label, url in (
+        ("Facebook", _contact("FACEBOOK_URL", "https://www.facebook.com/profile.php?id=61586696776680")),
+        ("WhatsApp", _contact("WHATSAPP_URL", "https://wa.me/22943110368")),
+        ("Telegram", _contact("TELEGRAM_URL", "https://t.me/Danajos12")),
+    )
+    if url
+]
+
 DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip()
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH") or "coach_english.db")
 LEGACY_JSON_PATH = Path(os.getenv("DATA_FILE") or "user_data.json")
