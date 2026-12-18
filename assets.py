@@ -122,7 +122,55 @@ table.board .days{display:block;font-weight:400;font-size:.8rem;color:var(--mute
 .tabs a:hover{text-decoration:none;color:var(--ink)}
 .tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
 .cols{display:grid;gap:0 28px;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* animations : discrètes, rapides, coupées si « réduire les animations » est activé */
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes pop{0%{transform:scale(.97);opacity:0}60%{transform:scale(1.015)}100%{transform:none;opacity:1}}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+main.wrap>h1,main.wrap>.lede,main.wrap>.tabs,main.wrap>.qhead{animation:rise .4s ease-out both}
+main.wrap>.lede{animation-delay:.05s}
+.flash,.note{animation:fade .35s ease-out both}
+.votd{animation:rise .45s .1s ease-out both}
+.votd .form{animation:rise .5s ease-out both}
+.votd .form:nth-child(1){animation-delay:.2s}.votd .form:nth-child(2){animation-delay:.3s}.votd .form:nth-child(3){animation-delay:.4s}
+.index>*,table.board tr,dl.ledger>div{animation:rise .4s ease-out both}
+table.verbs tbody tr{animation:fade .4s ease-out both}
+.index>:nth-child(1),table.board tr:nth-child(1),dl.ledger>div:nth-child(1),table.verbs tbody tr:nth-child(1){animation-delay:.05s}
+.index>:nth-child(2),table.board tr:nth-child(2),dl.ledger>div:nth-child(2),table.verbs tbody tr:nth-child(2){animation-delay:.1s}
+.index>:nth-child(3),table.board tr:nth-child(3),dl.ledger>div:nth-child(3),table.verbs tbody tr:nth-child(3){animation-delay:.15s}
+.index>:nth-child(4),table.board tr:nth-child(4),dl.ledger>div:nth-child(4),table.verbs tbody tr:nth-child(4){animation-delay:.2s}
+.index>:nth-child(5),table.board tr:nth-child(5),dl.ledger>div:nth-child(5),table.verbs tbody tr:nth-child(5){animation-delay:.25s}
+.index>:nth-child(n+6),table.board tr:nth-child(n+6),dl.ledger>div:nth-child(n+6),table.verbs tbody tr:nth-child(n+6){animation-delay:.3s}
+.progress i{transform-origin:left;animation:grow .7s .1s ease-out both}
+.prompt{animation:rise .35s .05s ease-out both}
+.answers .field{animation:rise .4s ease-out both}
+.answers .field:nth-child(1){animation-delay:.1s}.answers .field:nth-child(2){animation-delay:.18s}.answers .field:nth-child(3){animation-delay:.26s}
+.fb.good{animation:pop .4s ease-out both}
+.fb.wrong{animation:shake .45s ease-out both}
+.fb.skip{animation:fade .35s ease-out both}
+.mark{animation:pop .5s .1s ease-out both}
+.speak[aria-busy=true]{opacity:1;animation:pulse 1s ease-in-out infinite}
+
+/* retours au survol, au toucher et au focus */
+.btn,.linkbtn,.speak,a,nav.menu a,.tabs a,input,select,.index a.item{transition:background-color .18s,color .18s,border-color .18s,box-shadow .18s,transform .15s,filter .18s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,23,42,.18)}
+.btn:active{transform:translateY(0) scale(.98);box-shadow:none}
+.index .t{transition:transform .18s}
+.index a.item:hover .t{transform:translateX(4px)}
+table.verbs tbody tr{transition:background-color .15s}
+table.verbs tbody tr:hover td{background:var(--surface)}
+table.board tr:hover td{background:var(--surface)}
+nav.menu a,.tabs a{position:relative}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent);outline:none}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  @view-transition{navigation:none}
+}
 """
 
 JS = r"""
@@ -145,6 +193,25 @@ JS = r"""
     audio.addEventListener('error', function(){ done(); alert('La voix est indisponible pour le moment. Réessaie dans un instant.'); });
     audio.play().catch(function(){ done(); });
   });
+  var reduce = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(!reduce){
+    var nodes = document.querySelectorAll('[data-count]');
+    Array.prototype.forEach.call(nodes, function(el){
+      var target = parseInt(el.getAttribute('data-count'), 10);
+      if(isNaN(target) || target <= 0) return;
+      var suffix = el.getAttribute('data-suffix') || '';
+      var start = null, duration = 700;
+      el.textContent = '0' + suffix;
+      function step(ts){
+        if(start === null) start = ts;
+        var t = Math.min(1, (ts - start) / duration);
+        var eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = Math.round(target * eased) + suffix;
+        if(t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+  }
   var first = document.querySelector('[data-autofocus]');
   if(first && window.matchMedia('(min-width:700px)').matches){ first.focus(); }
 })();
