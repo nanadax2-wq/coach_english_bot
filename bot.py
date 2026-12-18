@@ -595,6 +595,52 @@ async def cmd_reset(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
 
 
+PLAYERS_PER_PAGE = 20
+
+
+async def cmd_joueurs(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Administrateur : résumé des inscrits (Telegram et site) et liste classée par points."""
+    message = update.effective_message
+    if str(update.effective_user.id) not in ADMIN_IDS:
+        await send(message, "Commande réservée à l'administrateur.")
+        return
+    try:
+        page = max(1, int(context.args[0])) if context.args else 1
+    except ValueError:
+        page = 1
+    week = core.current_week()
+    players = [(key, rec) for key, rec in db().data.items() if isinstance(rec, dict)]
+
+    def source(key: str, rec: dict[str, Any]) -> str:
+        if key.startswith("w_"):
+            return "site"
+        return "Telegram+site" if rec.get("web") else "Telegram"
+
+    kinds = [source(k, r) for k, r in players]
+    active = sum(1 for _, r in players if r.get("week_id") == week and int(r.get("week_points", 0) or 0) > 0)
+    played = sum(1 for _, r in players if int(r.get("total_exams", 0) or 0) > 0)
+    players.sort(key=lambda kr: (-int(kr[1].get("points", 0) or 0), core.display_name_of(kr[1]).lower()))
+    pages = max(1, -(-len(players) // PLAYERS_PER_PAGE))
+    page = min(page, pages)
+    chunk = players[(page - 1) * PLAYERS_PER_PAGE : page * PLAYERS_PER_PAGE]
+    lines = [
+        "👥 <b>JOUEURS INSCRITS</b>\n",
+        f"Total : <b>{len(players)}</b>",
+        f"Telegram seulement : {kinds.count('Telegram')} | Site seulement : {kinds.count('site')} | Liés : {kinds.count('Telegram+site')}",
+        f"Ont passé un examen : {played} | Actifs cette semaine : {active}\n",
+    ]
+    start = (page - 1) * PLAYERS_PER_PAGE
+    for idx, (key, rec) in enumerate(chunk, start=start + 1):
+        lines.append(
+            f"{idx}. <b>{esc(core.display_name_of(rec))}</b> ({source(key, rec)}) : "
+            f"{int(rec.get('points', 0) or 0)} pts, {int(rec.get('total_exams', 0) or 0)} examen(s)"
+        )
+    if not chunk:
+        lines.append("Aucun joueur pour l'instant.")
+    lines.append(f"\nPage {page}/{pages}" + (f" : <code>/joueurs {page + 1}</code> pour la suite" if page < pages else ""))
+    await send(message, "\n".join(lines))
+
+
 async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = await touch_user(update.effective_user)
     await send(update.effective_message, render_stats(user))
@@ -846,6 +892,7 @@ def main() -> None:
     app.add_handler(CommandHandler("motdepasse", cmd_motdepasse))
     app.add_handler(CommandHandler("monid", cmd_monid))
     app.add_handler(CommandHandler("reset", cmd_reset))
+    app.add_handler(CommandHandler("joueurs", cmd_joueurs))
     app.add_handler(CommandHandler("stats", cmd_stats))
     app.add_handler(CommandHandler("leaderboard", cmd_leaderboard))
     app.add_handler(CommandHandler("name", cmd_name))
