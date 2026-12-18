@@ -558,6 +558,7 @@ def create_app() -> Flask:
             "js_v": js_v,
             "year": datetime.now(timezone.utc).year,
             "tg_link": telegram_link(),
+            "contacts": core.CONTACTS,
             "can_link": bool(current_uid() and current_uid().startswith("w_")),
         }
 
