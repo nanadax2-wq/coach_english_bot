@@ -21,6 +21,7 @@ import html
 import logging
 import os
 import time
+from datetime import datetime, timezone
 from io import BytesIO
 from typing import Any
 
@@ -164,6 +165,10 @@ def site_line() -> str:
     return f"\n🌐 Site web : {esc(url)}" if url else ""
 
 
+def copyright_line() -> str:
+    return f"© {datetime.now(timezone.utc).year} {esc(CREATOR_NAME)}. Tous droits réservés."
+
+
 def help_text() -> str:
     return (
         "❓ <b>AIDE / HELP</b>\n\n"
@@ -183,7 +188,8 @@ def help_text() -> str:
         "Si le bot affiche <b>ALLER</b> : <code>go - went - gone</code>\n\n"
         "Envoie 1, 2, 3, 4 ou 5 pour ouvrir directement une fiche de révision.\n"
         "Pendant un examen : 🔊 pour écouter, ⏭️ pour passer une question.\n\n"
-        f"👨‍💻 Créé par <b>{esc(CREATOR_NAME)}</b>{site_line()}"
+        f"👨‍💻 Créé par <b>{esc(CREATOR_NAME)}</b>{site_line()}\n"
+        f"{copyright_line()}"
     )
 
 
@@ -195,7 +201,8 @@ def about_text() -> str:
         "verbes difficiles, classements et prononciation.\n"
         f"🌐 Le même programme existe sur le site web, avec la même base de données : "
         "tu peux aussi t'entraîner sans Telegram."
-        f"{site_line()}"
+        f"{site_line()}\n\n"
+        f"{copyright_line()}"
     )
 
 
