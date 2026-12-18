@@ -10,7 +10,7 @@ Fichiers : `bot.py` (Telegram), `web.py` + `templates.py` + `assets.py` (site), 
 ## Déploiement sur Render (gratuit)
 1. Dépose tous les fichiers sur GitHub. Service **Web Service**, Build : `pip install -r requirements.txt`, Start : `python bot.py`.
 2. **Base persistante (important)** : sur Render gratuit le disque est effacé à chaque redéploiement. Crée une base gratuite sur https://neon.tech, copie l'adresse de connexion (`postgresql://...`) dans la variable `DATABASE_URL`. Les tables se créent seules.
-3. Variables d'environnement : `BOT_TOKEN`, `DATABASE_URL`, `SECRET_KEY`, `ADMIN_IDS` (phrase longue aléatoire). `CREATOR_NAME` est « DAX - @Danajos » par défaut.
+3. Variables d'environnement : `BOT_TOKEN`, `DATABASE_URL`, `SECRET_KEY`, `ADMIN_IDS` (phrase longue aléatoire). `CREATOR_NAME` est « DAX - Danajos » par défaut.
 4. L'adresse du service Render (`https://xxx.onrender.com`) est le site. Elle apparaît aussi dans `/about` et `/help` du bot.
 5. **UptimeRobot** : surveille `https://xxx.onrender.com/healthz`, toutes les 5 minutes.
 
@@ -28,3 +28,6 @@ Dans le bot : `/lier` (ou bouton « Lier mon compte au site ») donne un code va
 - Pseudos publics : le prénom Telegram et le pseudo du site apparaissent dans les classements.
 - Pas d'e-mail : un mot de passe oublié ne se récupère pas. Un compte site peut être lié à un seul profil Telegram.
 - Tests : `python test_bot.py`, `python test_web.py`, `python test_pg.py`.
+
+## Droits
+© DAX - @Danajos. Tous droits réservés. Affiché sur le site (pied de page, À propos) et dans le bot (/about, /help).
