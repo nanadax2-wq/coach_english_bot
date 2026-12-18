@@ -22,7 +22,7 @@ TEMPLATES["base.html"] = """<!doctype html>
   <a class="logo" href="/">{{ app_name }}</a>
   <div class="who">
    {% if user_name %}
-    <span>{{ user_name }}</span>
+    <a href="/compte" style="color:var(--ink)">{{ user_name }}</a>
     <form method="post" action="/deconnexion"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="linkbtn" type="submit">Quitter</button></form>
    {% else %}
     <a href="/connexion">Connexion</a>
@@ -318,6 +318,7 @@ TEMPLATES["login.html"] = """{% extends "base.html" %}
  <div class="field"><label for="p">Mot de passe</label><input id="p" name="password" type="password" maxlength="128" autocomplete="current-password" required></div>
  <button class="btn" type="submit">Se connecter</button>
 </form>
+<p style="margin-top:22px"><a href="/mot-de-passe">Mot de passe oublié ?</a></p>
 <p style="margin-top:22px">Pas encore de compte ? <a href="/inscription">Crée-en un</a>.</p>
 {% endblock %}
 """
@@ -366,5 +367,41 @@ TEMPLATES["error.html"] = """{% extends "base.html" %}
 <h1>{{ code }}</h1>
 <p class="lede">{{ message }}</p>
 <a class="btn" href="/">Retour à l'accueil</a>
+{% endblock %}
+"""
+
+TEMPLATES["reset.html"] = """{% extends "base.html" %}
+{% block content %}
+<h1>Mot de passe oublié</h1>
+<p class="lede">Cette option marche si ton compte du site est lié à Telegram.</p>
+<ol>
+ <li>Dans le bot Telegram, tape <code>/motdepasse</code>.</li>
+ <li>Le bot te donne un code valable 10 minutes.</li>
+ <li>Saisis ton pseudo du site, ce code et ton nouveau mot de passe.</li>
+</ol>
+<form method="post" action="/mot-de-passe" autocomplete="off" style="margin-top:22px">
+ <input type="hidden" name="csrf" value="{{ csrf() }}">
+ <div class="field"><label for="u">Pseudo du site</label><input id="u" name="username" type="text" maxlength="24" required data-autofocus value="{{ username }}"></div>
+ <div class="field"><label for="c">Code du bot</label><input id="c" name="code" type="text" maxlength="12" placeholder="ABCD-EFGH" required></div>
+ <div class="field"><label for="p">Nouveau mot de passe, 8 caractères minimum</label><input id="p" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></div>
+ <div class="field"><label for="p2">Confirmer le nouveau mot de passe</label><input id="p2" name="password2" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></div>
+ <button class="btn" type="submit">Changer mon mot de passe</button>
+</form>
+<p class="muted small" style="margin-top:18px">Ton compte n'est pas lié à Telegram ? Contacte l'administrateur ({{ creator }}), qui peut te donner un mot de passe temporaire.</p>
+{% endblock %}
+"""
+
+TEMPLATES["account.html"] = """{% extends "base.html" %}
+{% block content %}
+<h1>Mon compte</h1>
+<h2>Changer mon mot de passe</h2>
+<form method="post" action="/compte" autocomplete="off">
+ <input type="hidden" name="csrf" value="{{ csrf() }}">
+ <div class="field"><label for="cur">Mot de passe actuel</label><input id="cur" name="current" type="password" maxlength="128" autocomplete="current-password" required></div>
+ <div class="field"><label for="p">Nouveau mot de passe, 8 caractères minimum</label><input id="p" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></div>
+ <div class="field"><label for="p2">Confirmer le nouveau mot de passe</label><input id="p2" name="password2" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></div>
+ <button class="btn" type="submit">Enregistrer</button>
+</form>
+<p class="muted small" style="margin-top:14px">Les autres appareils connectés à ce compte seront déconnectés.</p>
 {% endblock %}
 """
