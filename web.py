@@ -161,6 +161,9 @@ LOGIN_FAIL_NAME = RateLimiter(6, 600)
 REGISTER_IP = RateLimiter(5, 3600)
 VOICE_IP = RateLimiter(40, 60)
 LINK_FAIL = RateLimiter(5, 600)
+RESET_FAIL_IP = RateLimiter(8, 600)
+RESET_FAIL_NAME = RateLimiter(5, 600)
+PASSWORD_FAIL = RateLimiter(5, 600)
 
 _SCRYPT = (2**14, 8, 1)
 _DUMMY_SALT = os.urandom(16)
@@ -255,20 +258,21 @@ async def svc_register(login: str, name: str, pw_hash: str) -> str | None:
     return key
 
 
-async def svc_login_lookup(login: str) -> tuple[str, str, str] | None:
+async def svc_login_lookup(login: str) -> tuple[str, str, str, int] | None:
     store = db()
     key = store.find_login(login)
     if key is None:
         return None
     record = store.data[key]
-    return key, str(record["web"]["pw"]), core.display_name_of(record)
+    return key, str(record["web"]["pw"]), core.display_name_of(record), int(record["web"].get("v", 0))
 
 
 async def svc_profile(uid: str) -> dict[str, Any] | None:
     record = db().data.get(uid)
     if not isinstance(record, dict):
         return None
-    return {"name": core.display_name_of(record), "weak": len(record.get("weak") or {})}
+    web = record.get("web") if isinstance(record.get("web"), dict) else {}
+    return {"name": core.display_name_of(record), "weak": len(record.get("weak") or {}), "pv": int(web.get("v", 0))}
 
 
 def svc_home() -> dict[str, Any]:
@@ -282,6 +286,28 @@ async def svc_link(uid: str, code: str) -> tuple[str | None, str]:
         for token in [t for t, e in EXAMS.items() if e.uid == uid]:
             del EXAMS[token]
     return new_key, error
+
+
+async def svc_reset_password(login: str, code: str, new_password: str) -> str | None:
+    """Mot de passe oublié (code reçu dans le bot). Retourne None si tout va bien, sinon un message d'erreur."""
+    key = core.check_reset_code(login, code)
+    if key is None:
+        return "Pseudo ou code incorrect, ou code expiré. Tape /motdepasse dans le bot pour en obtenir un nouveau."
+    pw_hash = await hash_password(new_password)
+    core.consume_reset_code(code)
+    await core.set_web_password(key, pw_hash)
+    return None
+
+
+async def svc_change_password(uid: str, current: str, new_password: str) -> tuple[int | None, str]:
+    record = db().data.get(uid)
+    web = record.get("web") if isinstance(record, dict) else None
+    if not isinstance(web, dict):
+        return None, "Compte introuvable."
+    if not await verify_password(current, str(web.get("pw", ""))):
+        return None, "Le mot de passe actuel est incorrect."
+    version = await core.set_web_password(uid, await hash_password(new_password))
+    return version, ""
 
 
 def svc_stats(uid: str) -> dict[str, Any] | None:
@@ -501,6 +527,9 @@ def create_app() -> Flask:
         if profile is None:
             session.clear()
             return None
+        if session.get("pv", 0) != profile["pv"]:  # le mot de passe a changé depuis l'ouverture de cette session
+            session.clear()
+            return None
         session["name"] = profile["name"]
         return uid, profile
 
@@ -684,6 +713,7 @@ def create_app() -> Flask:
                     session.clear()
                     session.permanent = True
                     session["uid"], session["name"], session["csrf"] = uid, username, secrets.token_urlsafe(24)
+                    session["pv"] = 0
                     flash("Bienvenue ! Ton compte est créé.", "ok")
                     return redirect("/")
             flash(error or "Erreur.", "err")
@@ -707,6 +737,7 @@ def create_app() -> Flask:
                 session.clear()
                 session.permanent = True
                 session["uid"], session["name"], session["csrf"] = found[0], found[2], secrets.token_urlsafe(24)
+                session["pv"] = found[3]
                 return redirect(nxt)
             LOGIN_FAIL_IP.hit(ip)
             LOGIN_FAIL_NAME.hit(name_key)
@@ -732,9 +763,62 @@ def create_app() -> Flask:
                 flash(error, "err")
             else:
                 session["uid"] = new_uid
+                kept = call(svc_profile(new_uid))
+                session["pv"] = kept["pv"] if kept else 0
                 flash("Comptes liés. Tes points du site et de Telegram sont maintenant fusionnés.", "ok")
                 return redirect("/stats")
         return render_template("link.html", title="Lier mon compte", linked=linked)
+
+    def _check_new_password(password: str, confirm: str) -> str | None:
+        if not (MIN_PASSWORD <= len(password) <= MAX_PASSWORD):
+            return f"Le mot de passe doit contenir entre {MIN_PASSWORD} et {MAX_PASSWORD} caractères."
+        if password != confirm:
+            return "Les deux mots de passe ne correspondent pas."
+        return None
+
+    @app.route("/mot-de-passe", methods=["GET", "POST"])
+    def forgot_password() -> Response | str:
+        username = ""
+        if request.method == "POST":
+            username = clean_name(request.form.get("username", ""))
+            ip, name_key = client_ip(), normalize_login(username)
+            if RESET_FAIL_IP.blocked(ip) or RESET_FAIL_NAME.blocked(name_key):
+                flash("Trop d'essais. Réessaie dans quelques minutes.", "err")
+                return Response(render_template("reset.html", title="Mot de passe oublié", username=username), 429)
+            error = _check_new_password(request.form.get("password", ""), request.form.get("password2", ""))
+            if error is None:
+                error = call(svc_reset_password(name_key, request.form.get("code", "")[:20], request.form.get("password", "")))
+                if error is not None:
+                    RESET_FAIL_IP.hit(ip)
+                    RESET_FAIL_NAME.hit(name_key)
+            if error is None:
+                RESET_FAIL_NAME.reset(name_key)
+                flash("Mot de passe modifié. Tu peux te connecter.", "ok")
+                return redirect("/connexion")
+            flash(error, "err")
+        return render_template("reset.html", title="Mot de passe oublié", username=username)
+
+    @app.route("/compte", methods=["GET", "POST"])
+    def account() -> Response | str:
+        auth = require_user()
+        if auth is None:
+            return login_wall("Mon compte", "Connecte-toi pour modifier ton mot de passe.")
+        uid = auth[0]
+        if request.method == "POST":
+            if PASSWORD_FAIL.blocked(uid):
+                flash("Trop d'essais. Réessaie dans quelques minutes.", "err")
+                return Response(render_template("account.html", title="Mon compte"), 429)
+            error = _check_new_password(request.form.get("password", ""), request.form.get("password2", ""))
+            if error is None:
+                version, error = call(svc_change_password(uid, request.form.get("current", "")[:MAX_PASSWORD], request.form.get("password", "")))
+                if version is not None:
+                    session["pv"] = version
+                    PASSWORD_FAIL.reset(uid)
+                    flash("Mot de passe modifié. Les autres appareils connectés à ce compte ont été déconnectés.", "ok")
+                    return redirect("/compte")
+                PASSWORD_FAIL.hit(uid)
+            flash(error, "err")
+        return render_template("account.html", title="Mon compte")
 
     @app.post("/deconnexion")
     def logout() -> Response:
