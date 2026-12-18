@@ -45,6 +45,7 @@ from telegram.ext import (
 
 import core
 from core import (
+    ADMIN_IDS,
     ALL_GROUPS,
     APP_NAME,
     CONTROL_CHARS,
@@ -68,15 +69,18 @@ from core import (
     last_week_winner,
     leaderboard_rows,
     new_link_code,
+    new_reset_code,
     normalize_group_key,
     revision_batch,
     revision_voice_text,
+    set_web_password,
     site_url,
     skip_question,
     split_answer,
     start_session,
     submit_answer,
     synthesize,
+    temp_password,
     user_stats,
 )
 
@@ -168,6 +172,7 @@ def help_text() -> str:
         "/leaderboard — classement (général et de la semaine)\n"
         "🎯 Menu → Verbes difficiles : les verbes ratés ou passés en examen\n"
         "/lier — relier ton compte au site web (mêmes points partout)\n"
+        "/motdepasse — mot de passe du site oublié\n"
         "/name TonPseudo — modifier ton nom public\n"
         "/voix go went gone — écouter une prononciation\n"
         "/cancel — annuler l'examen en cours\n"
@@ -515,6 +520,61 @@ async def cmd_lier(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await send(update.effective_message, link_text(update.effective_user.id))
 
 
+def reset_text(tg_id: int) -> str:
+    result = new_reset_code(tg_id)
+    if result is None:
+        return (
+            "🔑 Ce profil Telegram n'est lié à aucun compte du site.\n"
+            "Lie-le d'abord avec /lier. Sinon, demande un mot de passe temporaire à l'administrateur."
+        )
+    code, login = result
+    url = site_url()
+    where = f"{esc(url)}/mot-de-passe" if url else "la page « Mot de passe oublié » du site"
+    return (
+        "🔑 <b>MOT DE PASSE OUBLIÉ</b>\n\n"
+        f"Ton code : <code>{format_link_code(code)}</code> (valable 10 minutes)\n"
+        f"Ton pseudo du site : <code>{esc(login)}</code>\n\n"
+        f"1. Ouvre {where}\n"
+        "2. Saisis ton pseudo, ce code et ton nouveau mot de passe\n\n"
+        "Ne partage ce code avec personne."
+    )
+
+
+async def cmd_motdepasse(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await touch_user(update.effective_user)
+    await send(update.effective_message, reset_text(update.effective_user.id))
+
+
+async def cmd_monid(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await send(update.effective_message, f"Ton identifiant Telegram : <code>{update.effective_user.id}</code>")
+
+
+async def cmd_reset(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Administrateur : donne un mot de passe temporaire à un compte du site."""
+    message = update.effective_message
+    if str(update.effective_user.id) not in ADMIN_IDS:
+        await send(message, "Commande réservée à l'administrateur.")
+        return
+    import web  # chargé ici : le site partage la boucle asyncio du bot
+
+    pseudo = " ".join(context.args)
+    if not pseudo:
+        await send(message, "Utilisation : <code>/reset pseudo</code>")
+        return
+    key = db().find_login(web.normalize_login(pseudo))
+    if key is None:
+        await send(message, "Aucun compte du site avec ce pseudo.")
+        return
+    password = temp_password()
+    await set_web_password(key, await web.hash_password(password))
+    logger.info("Mot de passe temporaire donné par l'administrateur %s au compte %s", update.effective_user.id, key)
+    await send(
+        message,
+        f"✅ Mot de passe temporaire pour <b>{esc(pseudo)}</b> : <code>{esc(password)}</code>\n"
+        "Transmets-le en privé. La personne doit le changer dès sa connexion (page « Mon compte »).",
+    )
+
+
 async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = await touch_user(update.effective_user)
     await send(update.effective_message, render_stats(user))
@@ -719,6 +779,7 @@ async def post_init(app: Application) -> None:
             BotCommand("leaderboard", "Classement"),
             BotCommand("voix", "Écouter un verbe : /voix go went gone"),
             BotCommand("lier", "Lier mon compte au site"),
+            BotCommand("motdepasse", "Mot de passe du site oublié"),
             BotCommand("name", "Changer mon pseudo"),
             BotCommand("cancel", "Annuler l'examen"),
             BotCommand("about", "À propos"),
@@ -762,6 +823,9 @@ def main() -> None:
     app.add_handler(CommandHandler("help", cmd_help))
     app.add_handler(CommandHandler("about", cmd_about))
     app.add_handler(CommandHandler("lier", cmd_lier))
+    app.add_handler(CommandHandler("motdepasse", cmd_motdepasse))
+    app.add_handler(CommandHandler("monid", cmd_monid))
+    app.add_handler(CommandHandler("reset", cmd_reset))
     app.add_handler(CommandHandler("stats", cmd_stats))
     app.add_handler(CommandHandler("leaderboard", cmd_leaderboard))
     app.add_handler(CommandHandler("name", cmd_name))
