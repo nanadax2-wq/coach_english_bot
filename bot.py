@@ -29,6 +29,7 @@ from telegram import (
     BotCommand,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    LinkPreviewOptions,
     Message,
     Update,
 )
@@ -49,6 +50,7 @@ from core import (
     ADMIN_IDS,
     ALL_GROUPS,
     APP_NAME,
+    CONTACTS,
     CONTROL_CHARS,
     CREATOR_NAME,
     GROUP_NAMES,
@@ -165,6 +167,13 @@ def site_line() -> str:
     return f"\n🌐 Site web : {esc(url)}" if url else ""
 
 
+def contact_line() -> str:
+    if not CONTACTS:
+        return ""
+    links = " | ".join(f'<a href="{esc(url)}">{esc(label)}</a>' for label, url in CONTACTS)
+    return f"📬 Contact : {links}\n"
+
+
 def copyright_line() -> str:
     return f"© {datetime.now(timezone.utc).year} {esc(CREATOR_NAME)}. Tous droits réservés."
 
@@ -189,6 +198,7 @@ def help_text() -> str:
         "Envoie 1, 2, 3, 4 ou 5 pour ouvrir directement une fiche de révision.\n"
         "Pendant un examen : 🔊 pour écouter, ⏭️ pour passer une question.\n\n"
         f"👨‍💻 Créé par <b>{esc(CREATOR_NAME)}</b>{site_line()}\n"
+        f"{contact_line()}"
         f"{copyright_line()}"
     )
 
@@ -201,7 +211,8 @@ def about_text() -> str:
         "verbes difficiles, classements et prononciation.\n"
         f"🌐 Le même programme existe sur le site web, avec la même base de données : "
         "tu peux aussi t'entraîner sans Telegram."
-        f"{site_line()}\n\n"
+        f"{site_line()}\n"
+        f"{contact_line()}\n"
         f"{copyright_line()}"
     )
 
@@ -300,11 +311,13 @@ def leaderboard_keyboard(weekly: bool) -> InlineKeyboardMarkup:
 
 async def send(message: Message, text: str, **kwargs: Any) -> Message:
     kwargs.setdefault("parse_mode", ParseMode.HTML)
+    kwargs.setdefault("link_preview_options", LinkPreviewOptions(is_disabled=True))
     return await message.reply_text(text, **kwargs)
 
 
 async def safe_edit(query: Any, text: str, **kwargs: Any) -> None:
     kwargs.setdefault("parse_mode", ParseMode.HTML)
+    kwargs.setdefault("link_preview_options", LinkPreviewOptions(is_disabled=True))
     try:
         await query.edit_message_text(text, **kwargs)
     except BadRequest as exc:
