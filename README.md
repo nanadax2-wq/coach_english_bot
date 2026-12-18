@@ -22,6 +22,7 @@ Dans le bot : `/lier` (ou bouton « Lier mon compte au site ») donne un code va
 ## Mot de passe oublié
 - **Compte lié à Telegram :** `/motdepasse` dans le bot donne un code (10 min). Sur le site, page « Mot de passe oublié » : pseudo + code + nouveau mot de passe.
 - **Par l'administrateur :** ajoute la variable `ADMIN_IDS` (ton identifiant Telegram, obtenu avec `/monid` ; plusieurs séparés par des virgules). Puis `/reset pseudo` donne un mot de passe temporaire, à transmettre en privé. La personne le change dans « Mon compte ».
+- `/joueurs` (administrateur) : nombre d'inscrits (Telegram, site, liés), actifs de la semaine, et liste classée par points, 20 par page (`/joueurs 2`...).
 - Changer un mot de passe déconnecte les autres appareils du compte.
 
 ## Notes
