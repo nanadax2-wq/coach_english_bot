@@ -71,7 +71,6 @@ EXAM_TTL = 2 * 3600
 MAX_EXAMS = 500
 
 NAV = [
-    ("/", "Accueil"),
     ("/revision", "Révision"),
     ("/verbes", "Verbes"),
     ("/examen", "Examen"),
@@ -345,9 +344,9 @@ def svc_exam_state(uid: str, token: str | None) -> dict[str, Any] | None:
         exam.picked = sess.index
     verb = sess.current
     if sess.mode == "base":
-        word, labels = verb["base"], ["Past", "Past participle", "Traduction"]
+        word, labels = verb["base"], ["Prétérit", "Participe passé", "Traduction"]
     else:
-        word, labels = first_fr(verb), ["Base", "Past", "Past participle"]
+        word, labels = first_fr(verb), ["Verbe", "Prétérit", "Participe passé"]
     return {
         "state": "question",
         "index": sess.index,
@@ -372,9 +371,9 @@ async def svc_answer(uid: str, token: str | None, index: int, parts: list[str]) 
         return "stale"
     correct, expected = await core.submit_answer(uid, sess, parts)
     exam.feedback = (
-        {"kind": "good", "text": "✅ Excellent !"}
+        {"kind": "good", "text": "Juste."}
         if correct
-        else {"kind": "wrong", "text": "❌ Pas tout à fait.", "expected": expected}
+        else {"kind": "wrong", "text": "Pas tout à fait.", "expected": expected}
     )
     return await _after_step(uid, exam)
 
@@ -387,7 +386,7 @@ async def svc_skip(uid: str, token: str | None, index: int) -> str:
     if sess.finished or index != sess.index or exam.picked != sess.index:
         return "stale"
     expected = await core.skip_question(uid, sess)
-    exam.feedback = {"kind": "skip", "text": "⏭️ Question passée. 0 point.", "expected": expected}
+    exam.feedback = {"kind": "skip", "text": "Question passée, 0 point.", "expected": expected}
     return await _after_step(uid, exam)
 
 
@@ -567,7 +566,8 @@ def create_app() -> Flask:
     # ---- pages publiques ---------------------------------------------------
     @app.get("/")
     def home() -> str:
-        return render_template("home.html", title=None, **on_loop(svc_home))
+        votd = VERBS[datetime.now(timezone.utc).date().toordinal() % len(VERBS)]  # même verbe toute la journée
+        return render_template("home.html", title=None, votd=votd, **on_loop(svc_home))
 
     @app.get("/verbes")
     def verbs_page() -> str:
@@ -732,7 +732,7 @@ def create_app() -> Flask:
                 flash(error, "err")
             else:
                 session["uid"] = new_uid
-                flash("✅ Comptes liés ! Tes points du site et de Telegram sont maintenant fusionnés.", "ok")
+                flash("Comptes liés. Tes points du site et de Telegram sont maintenant fusionnés.", "ok")
                 return redirect("/stats")
         return render_template("link.html", title="Lier mon compte", linked=linked)
 
