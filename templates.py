@@ -226,7 +226,7 @@ TEMPLATES["exam_result.html"] = """{% extends "base.html" %}
  <a class="btn" href="/difficiles">Continuer</a>
 {% else %}
  <h1>Examen terminé</h1>
- <p class="mark">{{ o.mark }}/20</p>
+ <p class="mark" data-count="{{ o.mark }}" data-suffix="/20">{{ o.mark }}/20</p>
  <p>Réponses justes : <strong>{{ o.score }}/{{ o.total }}</strong>. Points gagnés : <strong>{{ o.points }}</strong>.</p>
  <p>{% if o.new_record %}<strong>Nouveau record.</strong>{% else %}Ton record : <strong>{{ o.best }}/20</strong>.{% endif %}</p>
  <div class="row"><a class="btn" href="/examen">Nouvel examen</a><a href="/classement">Voir le classement</a></div>
@@ -246,13 +246,13 @@ TEMPLATES["stats.html"] = """{% extends "base.html" %}
 {% block content %}
 <h1>Mes statistiques</h1>
 <dl class="ledger">
- <div><dt>Meilleure note</dt><dd>{{ s.best }}/20</dd></div>
+ <div><dt>Meilleure note</dt><dd data-count="{{ s.best }}" data-suffix="/20">{{ s.best }}/20</dd></div>
  <div><dt>Dernière note</dt><dd>{{ s.last_score }}/20</dd></div>
  <div><dt>Examens passés</dt><dd>{{ s.exams }}</dd></div>
  <div><dt>Bonnes réponses</dt><dd>{{ s.correct }}/{{ s.total }}</dd></div>
- <div><dt>Précision</dt><dd>{{ s.accuracy }}%</dd></div>
- <div><dt>Points au total</dt><dd>{{ s.points }}</dd></div>
- <div><dt>Points cette semaine</dt><dd>{{ s.week_points }}</dd></div>
+ <div><dt>Précision</dt><dd data-count="{{ s.accuracy }}" data-suffix="%">{{ s.accuracy }}%</dd></div>
+ <div><dt>Points au total</dt><dd data-count="{{ s.points }}">{{ s.points }}</dd></div>
+ <div><dt>Points cette semaine</dt><dd data-count="{{ s.week_points }}">{{ s.week_points }}</dd></div>
  <div><dt>Verbes difficiles</dt><dd>{{ s.weak }}</dd></div>
 </dl>
 <h2>Cette semaine, jour par jour</h2>
@@ -271,7 +271,7 @@ TEMPLATES["board.html"] = """{% extends "base.html" %}
 <table class="board">
  <tbody>{% for r in rows %}<tr><td class="rk">{{ loop.index }}</td>
   <td class="nm">{{ r.name }}{% if weekly %}<span class="days">{{ r.days_text }}</span>{% else %}<span class="days">record {{ r.best }}/20</span>{% endif %}</td>
-  <td class="pt">{{ r.points }} pts</td></tr>{% endfor %}</tbody>
+  <td class="pt"><span data-count="{{ r.points }}" data-suffix=" pts">{{ r.points }} pts</span></td></tr>{% endfor %}</tbody>
 </table>
 {% else %}<p class="lede">{{ "Personne n'a encore marqué de points cette semaine." if weekly else 'Le classement est encore vide.' }} Termine un examen pour l'ouvrir.</p>{% endif %}
 <p class="muted small">{% if weekly %}Nouvelle semaine dans {{ days_left }} jour{{ 's' if days_left > 1 }} (lundi, 00h UTC). {% endif %}10 points par bonne réponse. Les apprenants du bot Telegram et du site sont classés ensemble.</p>
