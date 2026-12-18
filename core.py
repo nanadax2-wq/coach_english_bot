@@ -54,6 +54,7 @@ APP_NAME = "Coach English PRO MAX"
 VERSION = "7.0"
 CREATOR_NAME = (os.getenv("CREATOR_NAME") or "DAX - Danajos").strip() or "DAX - Danajos"
 
+ADMIN_IDS = {p.strip() for p in (os.getenv("ADMIN_IDS") or "").split(",") if p.strip().isdigit()}
 DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip()
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH") or "coach_english.db")
 LEGACY_JSON_PATH = Path(os.getenv("DATA_FILE") or "user_data.json")
@@ -1094,6 +1095,60 @@ async def link_accounts(web_key: str, raw_code: str) -> tuple[str | None, str]:
         store._dirty.update((tg_key, web_key))
         raise
     return tg_key, ""
+
+
+# ============================================================================
+# Mot de passe oublié : par Telegram (code à usage unique) ou par l'administrateur
+# ============================================================================
+
+RESET_CODE_TTL = 600
+_reset_codes: dict[str, tuple[str, float]] = {}  # code -> (clé du profil, expiration)
+TEMP_PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def new_reset_code(tg_key: str | int) -> tuple[str, str] | None:
+    """(code, pseudo de connexion) pour un profil lié à un compte du site, sinon None."""
+    key = str(tg_key)
+    record = db().data.get(key)
+    web = record.get("web") if isinstance(record, dict) else None
+    if not isinstance(web, dict) or not web.get("login"):
+        return None
+    now = time.monotonic()
+    for code in [c for c, (k, exp) in _reset_codes.items() if exp < now or k == key]:
+        del _reset_codes[code]
+    while True:
+        code = "".join(secrets.choice(LINK_ALPHABET) for _ in range(8))
+        if code not in _reset_codes:
+            break
+    _reset_codes[code] = (key, now + RESET_CODE_TTL)
+    return code, str(web["login"])
+
+
+def check_reset_code(login: str, raw_code: str) -> str | None:
+    """Clé du profil si le code est valide pour ce pseudo (sans le consommer), sinon None."""
+    key = db().find_login(login)
+    entry = _reset_codes.get(normalize_link_code(raw_code))
+    if key is None or entry is None or entry[0] != key or entry[1] < time.monotonic():
+        return None
+    return key
+
+
+def consume_reset_code(raw_code: str) -> None:
+    _reset_codes.pop(normalize_link_code(raw_code), None)
+
+
+async def set_web_password(key: str, pw_hash: str) -> int:
+    """Remplace le mot de passe et invalide toutes les sessions ouvertes. Retourne la nouvelle version."""
+    record = db().user(key)
+    web = record["web"]
+    web["pw"] = pw_hash
+    web["v"] = int(web.get("v", 0)) + 1
+    await db().save()
+    return int(web["v"])
+
+
+def temp_password() -> str:
+    return "".join(secrets.choice(TEMP_PASSWORD_ALPHABET) for _ in range(10))
 
 
 # ============================================================================
