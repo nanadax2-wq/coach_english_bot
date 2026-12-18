@@ -9,7 +9,7 @@ Variables d'environnement :
     DATABASE_URL   (optionnel)  PostgreSQL (ex. Neon). Sans elle : SQLite local.
     DATABASE_PATH  (optionnel)  fichier SQLite, défaut : coach_english.db
     DATA_FILE      (optionnel)  ancien user_data.json, importé automatiquement si la base est vide
-    CREATOR_NAME   (optionnel)  nom affiché comme créateur, défaut : DAX - Danajos
+    CREATOR_NAME   (optionnel)  nom affiché comme créateur, défaut : DAX - @Danajos
     PUBLIC_URL     (optionnel)  adresse publique du site (Render la fournit via RENDER_EXTERNAL_URL)
     TTS_VOICE / TTS_VOICE_FR    voix Edge-TTS (anglais / français)
 """
@@ -52,7 +52,7 @@ logger = logging.getLogger("coach_english")
 
 APP_NAME = "Coach English PRO MAX"
 VERSION = "7.0"
-CREATOR_NAME = (os.getenv("CREATOR_NAME") or "DAX - Danajos").strip() or "DAX - Danajos"
+CREATOR_NAME = (os.getenv("CREATOR_NAME") or "DAX - @Danajos").strip() or "DAX - @Danajos"
 
 ADMIN_IDS = {p.strip() for p in (os.getenv("ADMIN_IDS") or "").split(",") if p.strip().isdigit()}
 DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip()
