@@ -261,9 +261,38 @@ nav.menu a:last-child{grid-column:span 2}
 [data-play]{margin-bottom:16px}
 .listen{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px}
 .listen .speak{min-height:56px;padding:.5rem .6rem}
+.game [data-one]{margin:0 auto 12px;display:flex;width:max-content}
 /* dans la liste des verbes : bouton rond, sans texte */
 table.verbs .speak{width:44px;height:44px;padding:0;gap:0;font-size:0;box-shadow:none}
 @media (max-width:480px){table.verbs th,table.verbs td{padding:8px 5px;font-size:.9rem;overflow-wrap:anywhere}table.verbs th{font-size:.75rem}table.verbs .speak{width:40px;height:40px;min-height:40px}}
+
+/* en-tête : marque et compte, puis menu en une seule carte */
+header.top{background:var(--surface);border-bottom:1px solid var(--rule)}
+header.top .wrap{gap:10px 12px;padding-top:14px;padding-bottom:12px}
+.logo{flex:1;min-width:0;font-size:1.2rem;line-height:1.2;color:var(--accent)}
+.who{gap:8px}
+.who .signin,.who .signup,.who .out,.account{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px;border:1px solid var(--rule2);border-radius:999px;background:var(--surface);color:var(--ink);font:600 .85rem var(--sans);cursor:pointer}
+.who a:hover{text-decoration:none;border-color:var(--accent)}
+.who .signup{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.account{padding-left:4px}
+.avatar{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink)}
+.account .name{max-width:8.5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav.menu{grid-template-columns:repeat(4,1fr);gap:2px;margin:2px 0 0;padding:6px;background:var(--paper);border:1px solid var(--rule);border-radius:18px}
+nav.menu a{flex-direction:column;gap:4px;min-height:58px;padding:7px 0;font-size:.74rem;font-weight:600;color:var(--muted);background:none;border:0;border-radius:13px;box-shadow:none}
+nav.menu a::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+nav.menu a:hover{background:var(--wash);color:var(--ink)}
+nav.menu a:active{transform:scale(.95)}
+nav.menu a[aria-current=page]{background:var(--accent);color:var(--accent-ink)}
+nav.menu a:last-child{grid-column:auto}
+@media (min-width:700px){nav.menu{grid-template-columns:repeat(8,1fr)}}
+nav.menu a[href="/"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M3%2011l9-8%209%208M5%2010v10h5v-6h4v6h5V10%27%2F%3E%3C%2Fsvg%3E")}
+nav.menu a[href="/revision"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%206c-2-2-5-2-9-1v14c4-1%207-1%209%201%202-2%205-2%209-1V5c-4-1-7-1-9%201zM12%206v14%27%2F%3E%3C%2Fsvg%3E")}
+nav.menu a[href="/verbes"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M9%206h12M9%2012h12M9%2018h12M4%206h.01M4%2012h.01M4%2018h.01%27%2F%3E%3C%2Fsvg%3E")}
+nav.menu a[href="/examen"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020h4L19%209l-4-4L4%2016zM13%207l4%204%27%2F%3E%3C%2Fsvg%3E")}
+nav.menu a[href="/difficiles"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2012a8%208%200%201%200%202.5-5.8M4%204v5h5%27%2F%3E%3C%2Fsvg%3E")}
+nav.menu a[href="/stats"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M5%2020v-7M12%2020V4M19%2020v-11%27%2F%3E%3C%2Fsvg%3E")}
+nav.menu a[href="/classement"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M8%204h8v5a4%204%200%200%201-8%200zM8%206H4c0%203%202%204%204%204M16%206h4c0%203-2%204-4%204M12%2013v4M8%2020h8%27%2F%3E%3C%2Fsvg%3E")}
+nav.menu a[href="/aide"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%279%27%2F%3E%3Cpath%20d%3D%27M9.5%209a2.5%202.5%200%201%201%203.5%202.3c-.7.3-1%20.9-1%201.7M12%2017h.01%27%2F%3E%3C%2Fsvg%3E")}
 
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -355,7 +384,7 @@ JS = r"""
     var list = document.querySelector('[data-list]'), start = document.querySelector('[data-play]');
     var box = $('.choices'), next = $('[data-next]'), mascot = $('.mascot'), bar = $('.progress i');
     var queue, kinds, n, score, total, missed;
-    var retry = $('[data-retry]');
+    var retry = $('[data-retry]'), one = $('[data-one]'), listen = document.querySelector('.listen');
     var KINDS = {
       past:{from:'base', ask:'Quel est le prétérit (past) ?'},
       pp:{from:'base', ask:'Quel est le participe passé ?'},
@@ -365,7 +394,7 @@ JS = r"""
     var shuffle = function(x){ for(var i = x.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = x[i]; x[i] = x[j]; x[j] = t; } return x; };
     var mood = function(m){ mascot.setAttribute('class','mascot'); void mascot.getBoundingClientRect(); if(m) mascot.setAttribute('class','mascot is-' + m); };
     var ask = function(){
-      box.textContent = ''; next.hidden = true; retry.hidden = true; mood('');
+      stop(); box.textContent = ''; next.hidden = true; retry.hidden = true; one.hidden = true; mood('');
       bar.style.width = (n * 100 / total) + '%';
       $('.one').hidden = n === total;
       if(n === total){
@@ -391,6 +420,7 @@ JS = r"""
           if(!ok) b.classList.add('bad');
           mood(ok ? 'happy' : 'sad');
           $('.msg').textContent = ok ? 'Exact.' : 'La bonne forme : « ' + answer + ' ».';
+          one.setAttribute('data-src', '/voix/revision?v=' + encodeURIComponent(v.base)); one.hidden = false;
           n++; bar.style.width = (n * 100 / total) + '%';
           next.textContent = 'Continuer'; next.hidden = false;
         };
@@ -398,7 +428,7 @@ JS = r"""
       });
     };
     var play = function(){ queue = shuffle(verbs.slice()); kinds = []; while(kinds.length < queue.length) kinds = kinds.concat(shuffle(['past','pp','fr','base'])); kinds = shuffle(kinds.slice(0, queue.length)); begin(); };
-    var begin = function(){ total = queue.length; n = 0; missed = []; score = 0; list.hidden = true; start.hidden = true; game.hidden = false; ask(); window.scrollTo(0, 0); };
+    var begin = function(){ total = queue.length; n = 0; missed = []; score = 0; listen.hidden = true; list.hidden = true; start.hidden = true; game.hidden = false; ask(); window.scrollTo(0, 0); };
     start.hidden = false;
     start.addEventListener('click', play);
     // rejoue seulement les questions ratées, à l'identique
