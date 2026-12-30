@@ -8,7 +8,7 @@ TEMPLATES["base.html"] = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% if title %}{{ title }} – {% endif %}{{ app_name }}</title>
-<meta name="description" content="Les {{ verb_count }} verbes irréguliers anglais : révision, examens notés sur 20, verbes difficiles et classements. Créé par {{ creator }}.">
+<meta name="description" content="Les {{ verb_count }} verbes irréguliers anglais : révision, examens notés sur 20, verbes à revoir et classements. Créé par {{ creator }}.">
 <meta name="author" content="{{ creator }}">
 <meta name="copyright" content="© {{ year }} {{ creator }}">
 <meta name="theme-color" content="#fbf8f2" media="(prefers-color-scheme: light)">
@@ -56,8 +56,6 @@ TEMPLATES["base.html"] = """<!doctype html>
 TEMPLATES["home.html"] = """{% extends "base.html" %}
 {% block content %}
 <h1>Les {{ verb_count }} verbes irréguliers anglais, à réviser, écrire et écouter.</h1>
-<p class="lede">Les verbes du livre <em>E.L.L – Grammar</em>, pages 45 à 51. Le même programme que le bot Telegram, avec la même base de données : tes points sont les mêmes partout.</p>
-
 <section class="votd" aria-labelledby="votd-titre">
  <h2 class="votd-title" id="votd-titre"><span aria-hidden="true">★</span> Verbe du jour <span aria-hidden="true">★</span></h2>
  <div class="forms">
@@ -66,8 +64,10 @@ TEMPLATES["home.html"] = """{% extends "base.html" %}
   <div class="form"><span class="word">{{ fmt_pp(votd) }}</span><span class="label">participe passé</span></div>
  </div>
  <p class="fr">{{ votd.fr }}</p>
- <button class="speak" type="button" data-src="/voix/revision?v={{ votd.base }}">écouter</button>
+ <button class="speak" type="button" data-src="/voix/revision?v={{ votd.base }}">Écouter</button>
 </section>
+<p class="lede">Les verbes du livre <em>E.L.L – Grammar</em>, pages 45 à 51. Le même programme que le bot Telegram, avec la même base de données : tes points sont les mêmes partout.</p>
+
 
 <div class="row">
  <a class="btn" href="/revision">Commencer à réviser</a>
@@ -75,11 +75,10 @@ TEMPLATES["home.html"] = """{% extends "base.html" %}
 </div>
 
 <nav class="index" aria-label="Rubriques">
- <a class="item" href="/jeux"><span class="t">Jouer en apprenant</span><span class="d">Mémoire, vrai ou faux et lettres mélangées. Sans compte.</span></a>
  <a class="item" href="/revision"><span class="t">Révision</span><span class="d">Des fiches de 10 verbes par groupe, avec la prononciation. Sans compte.</span></a>
  <a class="item" href="/verbes"><span class="t">Tous les verbes</span><span class="d">La liste complète, avec recherche et audio.</span></a>
  <a class="item" href="/examen"><span class="t">Examen</span><span class="d">10 questions, une note sur 20, 10 points par bonne réponse.</span></a>
- <a class="item" href="/difficiles"><span class="t">Verbes difficiles</span><span class="d">Tes erreurs reviennent ici jusqu'à ce que tu les maîtrises.</span></a>
+ <a class="item" href="/difficiles"><span class="t">Verbes à revoir</span><span class="d">Tes erreurs reviennent ici jusqu'à ce que tu les maîtrises.</span></a>
  <a class="item" href="/classement"><span class="t">Classement</span><span class="d">Général et de la semaine, avec le vainqueur de la semaine dernière.</span></a>
  <a class="item" href="/stats"><span class="t">Mes statistiques</span><span class="d">Précision, record et points.</span></a>
 </nav>
@@ -108,7 +107,7 @@ TEMPLATES["verbs.html"] = """{% extends "base.html" %}
  <thead><tr><th scope="col">Base</th><th scope="col">Prétérit</th><th scope="col">Participe passé</th><th scope="col">Français</th><th scope="col"><span class="skip">Audio</span></th></tr></thead>
  <tbody>
  {% for v in verbs %}<tr><td class="b">{{ v.base }}</td><td>{{ fmt_past(v) }}</td><td>{{ fmt_pp(v) }}</td><td class="fr">{{ v.fr }}</td>
-  <td class="right"><button class="speak" type="button" aria-label="Écouter {{ v.base }}" data-src="/voix/revision?v={{ v.base }}">écouter</button></td></tr>
+  <td class="right"><button class="speak" type="button" aria-label="Écouter {{ v.base }}" data-src="/voix/revision?v={{ v.base }}">Écouter</button></td></tr>
  {% else %}<tr><td colspan="5" class="muted">Aucun verbe ne correspond.</td></tr>{% endfor %}
  </tbody>
 </table>
@@ -147,26 +146,29 @@ TEMPLATES["revision.html"] = """{% extends "base.html" %}
 {% block content %}
 <h1>{{ group_name }}</h1>
 {% if not user_name and group != 'HARD' %}<div class="note"><p>Sans compte, les fiches sont tirées au hasard. <a href="/inscription">Crée un compte</a> pour ne jamais revoir les mêmes verbes avant d'avoir fait le tour du groupe.</p></div>{% endif %}
-<button class="btn" type="button" data-play hidden>Remonter le temps avec ces verbes</button>
+<button class="btn" type="button" data-play hidden>Tester ma compréhension sur ces verbes</button>
 <section class="game" data-game hidden aria-live="polite">
  <div class="progress" aria-hidden="true"><i></i></div>
  {% include "mascot.html" %}
- <div class="one"><p class="word"></p><p class="fr muted"></p>
- <ol class="steps"><li>Aujourd'hui</li><li>Hier</li><li>Avec have</li></ol></div>
+ <div class="one"><p class="word"></p>
+</div>
  <p class="q"></p>
  <div class="choices"></div>
  <p class="msg"></p>
  <button class="btn" type="button" data-next hidden>Continuer</button>
+ <button class="btn ghost" type="button" data-retry hidden>Revoir mes erreurs</button>
 </section>
 <div class="scroll" data-list>
 <table class="verbs">
- <thead><tr><th scope="col">Base</th><th scope="col">Prétérit</th><th scope="col">Participe passé</th><th scope="col">Français</th></tr></thead>
- <tbody>{% for v in batch %}<tr data-base="{{ v.base }}" data-fr="{{ v.fr }}" data-past="{{ fmt_past(v) }}" data-pp="{{ fmt_pp(v) }}"><td class="b">{{ v.base }}</td><td>{{ fmt_past(v) }}</td><td>{{ fmt_pp(v) }}</td><td class="fr">{{ v.fr }}</td></tr>{% endfor %}</tbody>
+ <thead><tr><th scope="col">Base</th><th scope="col">Prétérit</th><th scope="col">Participe passé</th><th scope="col">Français</th><th scope="col"><span class="skip">Audio</span></th></tr></thead>
+ <tbody>{% for v in batch %}<tr data-base="{{ v.base }}" data-fr="{{ v.fr }}" data-past="{{ fmt_past(v) }}" data-pp="{{ fmt_pp(v) }}"><td class="b">{{ v.base }}</td><td>{{ fmt_past(v) }}</td><td>{{ fmt_pp(v) }}</td><td class="fr">{{ v.fr }}</td><td class="right"><button class="speak" type="button" aria-label="Écouter {{ v.base }}" data-src="/voix/revision?v={{ v.base }}">Écouter</button></td></tr>{% endfor %}</tbody>
 </table>
 </div>
+<div class="listen">
+ <button class="speak" type="button" data-src="/voix/revision?v={{ bases }}">Écouter les verbes</button>
+ <button class="speak" type="button" data-src="/voix/revision?v={{ bases }}&slow=1">Lentement</button>
+</div>
 <div class="row">
- <button class="btn speak" type="button" data-src="/voix/revision?v={{ bases }}" >Écouter ces verbes</button>
- <button class="speak" type="button" data-src="/voix/revision?v={{ bases }}&slow=1">écouter lentement</button>
  {% if group != 'HARD' %}<a href="/revision/{{ group }}">10 autres verbes</a>{% endif %}
  <a href="{{ '/difficiles' if group == 'HARD' else '/revision' }}">Retour</a>
 </div>
@@ -175,12 +177,12 @@ TEMPLATES["revision.html"] = """{% extends "base.html" %}
 
 TEMPLATES["hard.html"] = """{% extends "base.html" %}
 {% block content %}
-<h1>Verbes difficiles</h1>
+<h1>Verbes à revoir</h1>
 {% if not user_name %}
  <p class="lede">Les verbes que tu rates ou passes en examen sont mémorisés ici pour que tu les retravailles. Il faut un compte pour les suivre.</p>
  <div class="row"><a class="btn" href="/connexion?next=/difficiles">Se connecter</a><a href="/inscription">Créer un compte</a></div>
 {% elif not weak %}
- <p class="lede">Tu n'as aucun verbe difficile pour l'instant. Les verbes ratés ou passés en examen apparaîtront ici.</p>
+ <p class="lede">Tu n'as aucun verbe à revoir pour l'instant. Les verbes ratés ou passés en examen apparaîtront ici.</p>
  <a class="btn" href="/examen">Passer un examen</a>
 {% else %}
  <p class="lede">Tu as <strong>{{ weak|length }}</strong> verbe(s) à retravailler. Un verbe quitte la liste après 2 bonnes réponses.</p>
@@ -209,8 +211,8 @@ TEMPLATES["exam_question.html"] = """{% extends "base.html" %}
  <p class="ask">Écris le verbe anglais, son prétérit et son participe passé.</p>
 {% endif %}
 <div class="row" style="margin-bottom:10px">
- <button class="speak" type="button" data-src="/voix/examen?q={{ index }}">écouter</button>
- <button class="speak" type="button" data-src="/voix/examen?q={{ index }}&slow=1">écouter lentement</button>
+ <button class="speak" type="button" data-src="/voix/examen?q={{ index }}">Écouter</button>
+ <button class="speak" type="button" data-src="/voix/examen?q={{ index }}&slow=1">Lentement</button>
 </div>
 <form method="post" action="/examen/repondre" autocomplete="off" autocapitalize="none" spellcheck="false">
  <input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="q" value="{{ index }}">
@@ -234,7 +236,7 @@ TEMPLATES["exam_result.html"] = """{% extends "base.html" %}
  <h1>Entraînement terminé</h1>
  {% set mood = "happy" %}{% include "mascot.html" %}
  <p class="mark">{{ o.score }}/{{ o.total }}</p>
- <p>Verbes difficiles restants : <strong>{{ o.weak_left }}</strong></p>
+ <p>Verbes à revoir restants : <strong>{{ o.weak_left }}</strong></p>
  <p class="muted">Cet entraînement ne compte ni dans les points ni dans le classement.</p>
  <a class="btn" href="/difficiles">Continuer</a>
 {% else %}
@@ -267,7 +269,7 @@ TEMPLATES["stats.html"] = """{% extends "base.html" %}
  <div><dt>Précision</dt><dd data-count="{{ s.accuracy }}" data-suffix="%">{{ s.accuracy }}%</dd></div>
  <div><dt>Points au total</dt><dd data-count="{{ s.points }}">{{ s.points }}</dd></div>
  <div><dt>Points cette semaine</dt><dd data-count="{{ s.week_points }}">{{ s.week_points }}</dd></div>
- <div><dt>Verbes difficiles</dt><dd>{{ s.weak }}</dd></div>
+ <div><dt>Verbes à revoir</dt><dd>{{ s.weak }}</dd></div>
 </dl>
 <h2>Cette semaine, jour par jour</h2>
 <p>{{ days }}</p>
@@ -296,7 +298,7 @@ TEMPLATES["about.html"] = """{% extends "base.html" %}
 {% block content %}
 <h1>À propos</h1>
 <p class="lede">{{ app_name }} t'aide à apprendre les {{ verb_count }} verbes irréguliers anglais, d'après le livre <em>E.L.L – Grammar</em>, pages 45 à 51.</p>
-<p>Le site et le bot Telegram partagent la même base de données : un compte, les mêmes points, les mêmes classements et les mêmes verbes difficiles.</p>
+<p>Le site et le bot Telegram partagent la même base de données : un compte, les mêmes points, les mêmes classements et les mêmes verbes à revoir.</p>
 {% if tg_link %}<p><a class="btn" href="{{ tg_link }}" rel="noopener">Ouvrir le bot Telegram</a></p>{% endif %}
 <h2 style="margin-top:36px">Créateur</h2>
 <p class="lede" style="margin-bottom:4px">{{ creator }}</p>
@@ -314,13 +316,13 @@ TEMPLATES["help.html"] = """{% extends "base.html" %}
 <h2>Sans compte</h2>
 <p>Tu peux réviser, parcourir la liste des verbes et écouter la prononciation.</p>
 <h2>Avec un compte gratuit</h2>
-<p>Examens notés sur 20, verbes difficiles, statistiques et classements. Choisis un pseudo et un mot de passe d'au moins 8 caractères. Il n'y a pas d'e-mail : note bien ton mot de passe, il ne peut pas être récupéré.</p>
+<p>Examens notés sur 20, verbes à revoir, statistiques et classements. Choisis un pseudo et un mot de passe d'au moins 8 caractères. Il n'y a pas d'e-mail : note bien ton mot de passe, il ne peut pas être récupéré.</p>
 <h2>Répondre en examen</h2>
 <p>Si le site affiche <strong>GO</strong>, écris <code>went</code>, <code>gone</code>, <code>aller</code> dans les trois cases.</p>
 <p>Si le site affiche <strong>ALLER</strong>, écris <code>go</code>, <code>went</code>, <code>gone</code>.</p>
 <p>Les accents et les majuscules ne comptent pas. Le bouton « écouter » lit uniquement le mot affiché, jamais la réponse.</p>
 <h2>Points</h2>
-<p>10 points par bonne réponse. Les verbes ratés ou passés deviennent « difficiles » et quittent la liste après 2 bonnes réponses.</p>
+<p>10 points par bonne réponse. Les verbes ratés ou passés passent dans « À revoir » et quittent la liste après 2 bonnes réponses.</p>
 <p class="muted">Créé par {{ creator }}.</p>
 {% endblock %}
 """
@@ -372,7 +374,7 @@ TEMPLATES["link.html"] = """{% extends "base.html" %}
  <div class="field"><label for="code">Code du bot</label><input id="code" name="code" type="text" maxlength="12" placeholder="ABCD-EFGH" required data-autofocus></div>
  <button class="btn" type="submit">Lier mes comptes</button>
 </form>
-<p class="muted small" style="margin-top:14px">Tes points, records et verbes difficiles sont additionnés. L'opération est définitive. Le pseudo Telegram est conservé pour le classement.</p>
+<p class="muted small" style="margin-top:14px">Tes points, records et verbes à revoir sont additionnés. L'opération est définitive. Le pseudo Telegram est conservé pour le classement.</p>
 {% if tg_link %}<a href="{{ tg_link }}" rel="noopener">Ouvrir le bot</a>{% endif %}
 {% endif %}
 {% endblock %}
@@ -431,23 +433,3 @@ TEMPLATES["mascot.html"] = """<svg class="mascot{% if mood %} is-{{ mood }}{% en
 <path stroke-width="1.5" d="M32 19v3M32 50v3M15 36h3M46 36h3"/>
 <path class="hand" d="M32 36V24"/><path class="hand" d="M32 36h9"/></svg>"""
 
-
-TEMPLATES["games.html"] = """{% extends "base.html" %}
-{% block content %}
-<h1>Jouer en apprenant</h1>
-<p class="lede">Choisis un jeu. Aucun compte nécessaire, et aucun point au classement.</p>
-<noscript><div class="note"><p>Active JavaScript pour jouer.</p></div></noscript>
-<div data-arena>
- <div hidden>{% for v in verbs %}<span data-v data-base="{{ v.base }}" data-fr="{{ v.fr }}" data-past="{{ fmt_past(v) }}" data-pp="{{ fmt_pp(v) }}" data-first="{{ v.past_all[0] }}" data-ok="{{ v.past_all|join('|') }}"></span>{% endfor %}</div>
- <div class="picks">
-  <button class="pick" type="button" data-game-name="memoire" aria-pressed="false"><b>Mémoire</b><span>Retrouve les paires verbe et prétérit.</span></button>
-  <button class="pick" type="button" data-game-name="vrai" aria-pressed="false"><b>Vrai ou faux</b><span>45 secondes contre la montre.</span></button>
-  <button class="pick" type="button" data-game-name="lettres" aria-pressed="false"><b>Lettres mélangées</b><span>Reconstruis le prétérit, lettre par lettre.</span></button>
- </div>
- <section class="play" hidden>
-  {% include "mascot.html" %}
-  <div class="stage" aria-live="polite"></div>
- </section>
-</div>
-{% endblock %}
-"""
