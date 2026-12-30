@@ -23,10 +23,11 @@ TEMPLATES["base.html"] = """<!doctype html>
   <a class="logo" href="/">{{ app_name }}</a>
   <div class="who">
    {% if user_name %}
-    <a href="/compte" style="color:var(--ink)">{{ user_name }}</a>
-    <form method="post" action="/deconnexion"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="linkbtn" type="submit">Quitter</button></form>
+    <a class="account" href="/compte" aria-label="Mon compte : {{ user_name }}"><span class="avatar" aria-hidden="true">{{ user_name[0]|upper }}</span><span class="name">{{ user_name }}</span></a>
+    <form method="post" action="/deconnexion"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="out" type="submit">Quitter</button></form>
    {% else %}
-    <a href="/connexion">Connexion</a>
+    <a class="signin" href="/connexion">Se connecter</a>
+    <a class="signup" href="/inscription">S'inscrire</a>
    {% endif %}
   </div>
   <nav class="menu" aria-label="Navigation principale">
@@ -155,6 +156,7 @@ TEMPLATES["revision.html"] = """{% extends "base.html" %}
  <p class="q"></p>
  <div class="choices"></div>
  <p class="msg"></p>
+ <button class="speak" type="button" data-one hidden>Écouter ce verbe</button>
  <button class="btn" type="button" data-next hidden>Continuer</button>
  <button class="btn ghost" type="button" data-retry hidden>Revoir mes erreurs</button>
 </section>
