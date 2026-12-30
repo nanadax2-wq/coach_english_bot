@@ -77,6 +77,7 @@ NAV = [
     ("/difficiles", "À revoir"),
     ("/stats", "Stats"),
     ("/classement", "Classement"),
+    ("/aide", "Aide"),
 ]
 
 
