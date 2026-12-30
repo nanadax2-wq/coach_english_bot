@@ -12,7 +12,6 @@ import contextlib
 import hashlib
 import hmac
 import os
-import random
 import re
 import secrets
 import threading
@@ -72,13 +71,12 @@ MAX_EXAMS = 500
 
 NAV = [
     ("/", "Accueil"),
-    ("/jeux", "Jouer"),
     ("/revision", "Révision"),
     ("/verbes", "Verbes"),
     ("/examen", "Examen"),
-    ("/difficiles", "Difficiles"),
-    ("/classement", "Classement"),
+    ("/difficiles", "À revoir"),
     ("/stats", "Stats"),
+    ("/classement", "Classement"),
 ]
 
 
@@ -601,11 +599,6 @@ def create_app() -> Flask:
         votd = VERBS[datetime.now(timezone.utc).date().toordinal() % len(VERBS)]  # même verbe toute la journée
         return render_template("home.html", title=None, votd=votd, **on_loop(svc_home))
 
-    @app.get("/jeux")
-    def games() -> str:
-        # jeux libres : sans compte, sans points, tout se passe dans le navigateur
-        return render_template("games.html", title="Jouer en apprenant", verbs=random.sample(VERBS, min(8, len(VERBS))))
-
     @app.get("/verbes")
     def verbs_page() -> str:
         q = clean_name(request.args.get("q", ""))[:40]
@@ -632,7 +625,7 @@ def create_app() -> Flask:
     @app.get("/revision")
     def revision_menu() -> str:
         return render_template(
-            "groups.html", title="Révision", heading="📚 Choisis un groupe de révision",
+            "groups.html", title="Révision", heading="Choisis un groupe de révision",
             intro="Chaque fiche présente 10 verbes à apprendre, avec la prononciation. Aucun compte nécessaire.",
             groups=list(GROUP_NAMES.items()), counts=group_counts(), total=len(VERBS),
             action="/revision", action_post=False, cta="",
@@ -646,11 +639,11 @@ def create_app() -> Flask:
         if key == HARD_GROUP or current_uid():
             auth = require_user()
             if key == HARD_GROUP and auth is None:
-                return login_wall("Verbes difficiles", "Connecte-toi pour réviser tes verbes difficiles.")
+                return login_wall("Verbes à revoir", "Connecte-toi pour réviser tes verbes à revoir.")
             uid = auth[0] if auth else None
         batch = call(svc_revision(uid, key))
         if batch is None:
-            flash("Tu n'as aucun verbe difficile pour le moment. Bravo !", "info")
+            flash("Tu n'as aucun verbe à revoir pour le moment. Bravo !", "info")
             return redirect("/difficiles")
         return render_template(
             "revision.html", title=core.group_title(key), group=key, group_name=core.group_title(key),
@@ -661,7 +654,7 @@ def create_app() -> Flask:
     def hard() -> str:
         auth = require_user()
         weak = on_loop(svc_weak, auth[0]) if auth else []
-        return render_template("hard.html", title="Verbes difficiles", weak=weak)
+        return render_template("hard.html", title="Verbes à revoir", weak=weak)
 
     @app.get("/classement")
     @app.get("/classement/semaine")
@@ -840,7 +833,7 @@ def create_app() -> Flask:
         if auth is None:
             return login_wall("Examen", "Connecte-toi pour passer un examen noté sur 20 et gagner des points.")
         return render_template(
-            "groups.html", title="Examen", heading="📝 Choisis ton examen",
+            "groups.html", title="Examen", heading="Choisis ton examen",
             intro="10 questions mélangées, note sur 20. Le sens (verbe → traduction ou traduction → verbe) varie.",
             groups=list(GROUP_NAMES.items()), counts=group_counts(), total=len(VERBS),
             action="/examen/demarrer", action_post=True, cta="Commencer",
@@ -859,7 +852,7 @@ def create_app() -> Flask:
             on_loop(svc_abandon, auth[0], old)
         token = call(svc_start_exam(auth[0], group))
         if token is None:
-            flash("Tu n'as aucun verbe difficile pour le moment. Bravo !", "info")
+            flash("Tu n'as aucun verbe à revoir pour le moment. Bravo !", "info")
             return redirect("/difficiles")
         session["exam"] = token
         return redirect("/examen/question")
