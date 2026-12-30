@@ -11,8 +11,8 @@ TEMPLATES["base.html"] = """<!doctype html>
 <meta name="description" content="Les {{ verb_count }} verbes irréguliers anglais : révision, examens notés sur 20, verbes difficiles et classements. Créé par {{ creator }}.">
 <meta name="author" content="{{ creator }}">
 <meta name="copyright" content="© {{ year }} {{ creator }}">
-<meta name="theme-color" content="#14123a" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#14123a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbf8f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101827" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
 </head>
@@ -58,8 +58,8 @@ TEMPLATES["home.html"] = """{% extends "base.html" %}
 <h1>Les {{ verb_count }} verbes irréguliers anglais, à réviser, écrire et écouter.</h1>
 <p class="lede">Les verbes du livre <em>E.L.L – Grammar</em>, pages 45 à 51. Le même programme que le bot Telegram, avec la même base de données : tes points sont les mêmes partout.</p>
 
-{% include "mascot.html" %}
-<section class="votd" aria-label="Verbe du jour">
+<section class="votd" aria-labelledby="votd-titre">
+ <h2 class="votd-title" id="votd-titre"><span aria-hidden="true">★</span> Verbe du jour <span aria-hidden="true">★</span></h2>
  <div class="forms">
   <div class="form"><span class="word">{{ votd.base }}</span><span class="label">base</span></div>
   <div class="form"><span class="word">{{ fmt_past(votd) }}</span><span class="label">prétérit</span></div>
@@ -67,7 +67,6 @@ TEMPLATES["home.html"] = """{% extends "base.html" %}
  </div>
  <p class="fr">{{ votd.fr }}</p>
  <button class="speak" type="button" data-src="/voix/revision?v={{ votd.base }}">écouter</button>
- <span class="muted small">&nbsp;&nbsp;Verbe du jour</span>
 </section>
 
 <div class="row">
@@ -76,6 +75,7 @@ TEMPLATES["home.html"] = """{% extends "base.html" %}
 </div>
 
 <nav class="index" aria-label="Rubriques">
+ <a class="item" href="/jeux"><span class="t">Jouer en apprenant</span><span class="d">Mémoire, vrai ou faux et lettres mélangées. Sans compte.</span></a>
  <a class="item" href="/revision"><span class="t">Révision</span><span class="d">Des fiches de 10 verbes par groupe, avec la prononciation. Sans compte.</span></a>
  <a class="item" href="/verbes"><span class="t">Tous les verbes</span><span class="d">La liste complète, avec recherche et audio.</span></a>
  <a class="item" href="/examen"><span class="t">Examen</span><span class="d">10 questions, une note sur 20, 10 points par bonne réponse.</span></a>
@@ -147,10 +147,12 @@ TEMPLATES["revision.html"] = """{% extends "base.html" %}
 {% block content %}
 <h1>{{ group_name }}</h1>
 {% if not user_name and group != 'HARD' %}<div class="note"><p>Sans compte, les fiches sont tirées au hasard. <a href="/inscription">Crée un compte</a> pour ne jamais revoir les mêmes verbes avant d'avoir fait le tour du groupe.</p></div>{% endif %}
-<button class="btn" type="button" data-play hidden>Lancer la machine à remonter le temps</button>
+<button class="btn" type="button" data-play hidden>Remonter le temps avec ces verbes</button>
 <section class="game" data-game hidden aria-live="polite">
  <div class="progress" aria-hidden="true"><i></i></div>
  {% include "mascot.html" %}
+ <div class="one"><p class="word"></p><p class="fr muted"></p>
+ <ol class="steps"><li>Aujourd'hui</li><li>Hier</li><li>Avec have</li></ol></div>
  <p class="q"></p>
  <div class="choices"></div>
  <p class="msg"></p>
@@ -159,7 +161,7 @@ TEMPLATES["revision.html"] = """{% extends "base.html" %}
 <div class="scroll" data-list>
 <table class="verbs">
  <thead><tr><th scope="col">Base</th><th scope="col">Prétérit</th><th scope="col">Participe passé</th><th scope="col">Français</th></tr></thead>
- <tbody>{% for v in batch %}<tr data-base="{{ v.base }}" data-past="{{ fmt_past(v) }}" data-pp="{{ fmt_pp(v) }}"><td class="b">{{ v.base }}</td><td>{{ fmt_past(v) }}</td><td>{{ fmt_pp(v) }}</td><td class="fr">{{ v.fr }}</td></tr>{% endfor %}</tbody>
+ <tbody>{% for v in batch %}<tr data-base="{{ v.base }}" data-fr="{{ v.fr }}" data-past="{{ fmt_past(v) }}" data-pp="{{ fmt_pp(v) }}"><td class="b">{{ v.base }}</td><td>{{ fmt_past(v) }}</td><td>{{ fmt_pp(v) }}</td><td class="fr">{{ v.fr }}</td></tr>{% endfor %}</tbody>
 </table>
 </div>
 <div class="row">
@@ -424,10 +426,28 @@ TEMPLATES["fb.html"] = """{% if fb %}<div class="fb {{ fb.kind }}">
 <b>{{ fb.text }}</b>{% if fb.expected %}<small>Réponse attendue : {{ fb.expected }}</small>{% endif %}</div>{% endif %}"""
 
 
-TEMPLATES["mascot.html"] = """<svg class="mascot{% if mood %} is-{{ mood }}{% endif %}" viewBox="0 0 100 100" aria-hidden="true">
-<circle class="case" cx="50" cy="8" r="7"/><rect class="case" x="45" y="11" width="10" height="10"/>
-<circle class="case" cx="50" cy="56" r="40"/><circle class="face" cx="50" cy="56" r="32"/>
-<line class="hand" x1="50" y1="56" x2="50" y2="30"/><line class="hand" x1="50" y1="56" x2="66" y2="56"/>
-<circle class="dot" cx="38" cy="49" r="5"/><circle class="dot" cx="62" cy="49" r="5"/>
-<path class="line smile" d="M36 68q14 14 28 0"/><path class="line sad" d="M38 76q12-12 24 0"/>
-<path class="line crack" d="M68 27l-8 10 7 4-6 8"/></svg>"""
+TEMPLATES["mascot.html"] = """<svg class="mascot{% if mood %} is-{{ mood }}{% endif %}" viewBox="0 0 64 64" aria-hidden="true">
+<circle cx="32" cy="5" r="3.5"/><path d="M32 9v4"/><circle cx="32" cy="36" r="23"/><circle cx="32" cy="36" r="19" stroke-width="1"/>
+<path stroke-width="1.5" d="M32 19v3M32 50v3M15 36h3M46 36h3"/>
+<path class="hand" d="M32 36V24"/><path class="hand" d="M32 36h9"/></svg>"""
+
+
+TEMPLATES["games.html"] = """{% extends "base.html" %}
+{% block content %}
+<h1>Jouer en apprenant</h1>
+<p class="lede">Choisis un jeu. Aucun compte nécessaire, et aucun point au classement.</p>
+<noscript><div class="note"><p>Active JavaScript pour jouer.</p></div></noscript>
+<div data-arena>
+ <div hidden>{% for v in verbs %}<span data-v data-base="{{ v.base }}" data-fr="{{ v.fr }}" data-past="{{ fmt_past(v) }}" data-pp="{{ fmt_pp(v) }}" data-first="{{ v.past_all[0] }}" data-ok="{{ v.past_all|join('|') }}"></span>{% endfor %}</div>
+ <div class="picks">
+  <button class="pick" type="button" data-game-name="memoire" aria-pressed="false"><b>Mémoire</b><span>Retrouve les paires verbe et prétérit.</span></button>
+  <button class="pick" type="button" data-game-name="vrai" aria-pressed="false"><b>Vrai ou faux</b><span>45 secondes contre la montre.</span></button>
+  <button class="pick" type="button" data-game-name="lettres" aria-pressed="false"><b>Lettres mélangées</b><span>Reconstruis le prétérit, lettre par lettre.</span></button>
+ </div>
+ <section class="play" hidden>
+  {% include "mascot.html" %}
+  <div class="stage" aria-live="polite"></div>
+ </section>
+</div>
+{% endblock %}
+"""
