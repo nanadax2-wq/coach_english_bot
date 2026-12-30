@@ -11,8 +11,8 @@ TEMPLATES["base.html"] = """<!doctype html>
 <meta name="description" content="Les {{ verb_count }} verbes irréguliers anglais : révision, examens notés sur 20, verbes difficiles et classements. Créé par {{ creator }}.">
 <meta name="author" content="{{ creator }}">
 <meta name="copyright" content="© {{ year }} {{ creator }}">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#14123a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14123a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
 </head>
@@ -58,6 +58,7 @@ TEMPLATES["home.html"] = """{% extends "base.html" %}
 <h1>Les {{ verb_count }} verbes irréguliers anglais, à réviser, écrire et écouter.</h1>
 <p class="lede">Les verbes du livre <em>E.L.L – Grammar</em>, pages 45 à 51. Le même programme que le bot Telegram, avec la même base de données : tes points sont les mêmes partout.</p>
 
+{% include "mascot.html" %}
 <section class="votd" aria-label="Verbe du jour">
  <div class="forms">
   <div class="form"><span class="word">{{ votd.base }}</span><span class="label">base</span></div>
@@ -131,9 +132,9 @@ TEMPLATES["groups.html"] = """{% extends "base.html" %}
  {% endif %}
 {% endfor %}
  {% if action_post %}
- <form method="post" action="{{ action }}" style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)">
+ <form method="post" action="{{ action }}" class="item" style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)">
   <input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="group" value="ALL">
-  <span><span style="display:block;font-family:var(--serif);font-size:1.25rem;font-weight:600">Tous les verbes</span><span class="muted">{{ total }} verbes</span></span>
+  <span><span class="t">Tous les verbes</span><span class="d muted">{{ total }} verbes</span></span>
   <button class="btn small" type="submit">{{ cta }}</button></form>
  {% else %}
  <a class="item" href="{{ action }}/ALL"><span class="t">Tous les verbes</span><span class="d">{{ total }} verbes</span></a>
@@ -146,10 +147,19 @@ TEMPLATES["revision.html"] = """{% extends "base.html" %}
 {% block content %}
 <h1>{{ group_name }}</h1>
 {% if not user_name and group != 'HARD' %}<div class="note"><p>Sans compte, les fiches sont tirées au hasard. <a href="/inscription">Crée un compte</a> pour ne jamais revoir les mêmes verbes avant d'avoir fait le tour du groupe.</p></div>{% endif %}
-<div class="scroll">
+<button class="btn" type="button" data-play hidden>Lancer la machine à remonter le temps</button>
+<section class="game" data-game hidden aria-live="polite">
+ <div class="progress" aria-hidden="true"><i></i></div>
+ {% include "mascot.html" %}
+ <p class="q"></p>
+ <div class="choices"></div>
+ <p class="msg"></p>
+ <button class="btn" type="button" data-next hidden>Continuer</button>
+</section>
+<div class="scroll" data-list>
 <table class="verbs">
  <thead><tr><th scope="col">Base</th><th scope="col">Prétérit</th><th scope="col">Participe passé</th><th scope="col">Français</th></tr></thead>
- <tbody>{% for v in batch %}<tr><td class="b">{{ v.base }}</td><td>{{ fmt_past(v) }}</td><td>{{ fmt_pp(v) }}</td><td class="fr">{{ v.fr }}</td></tr>{% endfor %}</tbody>
+ <tbody>{% for v in batch %}<tr data-base="{{ v.base }}" data-past="{{ fmt_past(v) }}" data-pp="{{ fmt_pp(v) }}"><td class="b">{{ v.base }}</td><td>{{ fmt_past(v) }}</td><td>{{ fmt_pp(v) }}</td><td class="fr">{{ v.fr }}</td></tr>{% endfor %}</tbody>
 </table>
 </div>
 <div class="row">
@@ -185,12 +195,10 @@ TEMPLATES["hard.html"] = """{% extends "base.html" %}
 
 TEMPLATES["exam_question.html"] = """{% extends "base.html" %}
 {% block content %}
-{% if fb %}
- <div class="fb {{ fb.kind }}"><b>{{ fb.text }}</b>{% if fb.expected %}<small>Réponse attendue : {{ fb.expected }}</small>{% endif %}</div>
-{% endif %}
+{% include "fb.html" %}
 {% if error %}<div class="flash err" role="alert">{{ error }}</div>{% endif %}
 <div class="qhead"><span>{{ 'Entraînement' if practice else 'Examen' }}</span><span>Question {{ number }}/{{ total }}</span></div>
-<div class="progress" aria-hidden="true"><i style="width:{{ percent }}%"></i></div>
+<div class="progress" aria-hidden="true"><i data-percent="{{ percent }}"></i></div>
 {% if mode == 'base' %}
  <div class="prompt">{{ word|upper }}</div>
  <p class="ask">Écris le prétérit, le participe passé et la traduction.</p>
@@ -219,16 +227,18 @@ TEMPLATES["exam_question.html"] = """{% extends "base.html" %}
 
 TEMPLATES["exam_result.html"] = """{% extends "base.html" %}
 {% block content %}
-{% if fb %}<div class="fb {{ fb.kind }}"><b>{{ fb.text }}</b>{% if fb.expected %}<small>Réponse attendue : {{ fb.expected }}</small>{% endif %}</div>{% endif %}
+{% include "fb.html" %}
 {% if o.practice %}
  <h1>Entraînement terminé</h1>
+ {% set mood = "happy" %}{% include "mascot.html" %}
  <p class="mark">{{ o.score }}/{{ o.total }}</p>
  <p>Verbes difficiles restants : <strong>{{ o.weak_left }}</strong></p>
  <p class="muted">Cet entraînement ne compte ni dans les points ni dans le classement.</p>
  <a class="btn" href="/difficiles">Continuer</a>
 {% else %}
  <h1>Examen terminé</h1>
- <p class="mark" data-count="{{ o.mark }}" data-suffix="/20">{{ o.mark }}/20</p>
+ {% set mood = "happy" if o.mark >= 10 else "sad" %}{% include "mascot.html" %}
+ <p class="mark" data-count="{{ o.mark }}" data-suffix="/20"{% if o.mark >= 16 %} data-confetti{% endif %}>{{ o.mark }}/20</p>
  <p>Réponses justes : <strong>{{ o.score }}/{{ o.total }}</strong>. Points gagnés : <strong>{{ o.points }}</strong>.</p>
  <p>{% if o.new_record %}<strong>Nouveau record.</strong>{% else %}Ton record : <strong>{{ o.best }}/20</strong>.{% endif %}</p>
  <div class="row"><a class="btn" href="/examen">Nouvel examen</a><a href="/classement">Voir le classement</a></div>
@@ -409,3 +419,15 @@ TEMPLATES["account.html"] = """{% extends "base.html" %}
 <p class="muted small" style="margin-top:14px">Les autres appareils connectés à ce compte seront déconnectés.</p>
 {% endblock %}
 """
+TEMPLATES["fb.html"] = """{% if fb %}<div class="fb {{ fb.kind }}">
+{% if fb.kind != 'skip' %}{% set mood = 'happy' if fb.kind == 'good' else 'sad' %}{% include "mascot.html" %}{% endif %}
+<b>{{ fb.text }}</b>{% if fb.expected %}<small>Réponse attendue : {{ fb.expected }}</small>{% endif %}</div>{% endif %}"""
+
+
+TEMPLATES["mascot.html"] = """<svg class="mascot{% if mood %} is-{{ mood }}{% endif %}" viewBox="0 0 100 100" aria-hidden="true">
+<circle class="case" cx="50" cy="8" r="7"/><rect class="case" x="45" y="11" width="10" height="10"/>
+<circle class="case" cx="50" cy="56" r="40"/><circle class="face" cx="50" cy="56" r="32"/>
+<line class="hand" x1="50" y1="56" x2="50" y2="30"/><line class="hand" x1="50" y1="56" x2="66" y2="56"/>
+<circle class="dot" cx="38" cy="49" r="5"/><circle class="dot" cx="62" cy="49" r="5"/>
+<path class="line smile" d="M36 68q14 14 28 0"/><path class="line sad" d="M38 76q12-12 24 0"/>
+<path class="line crack" d="M68 27l-8 10 7 4-6 8"/></svg>"""
