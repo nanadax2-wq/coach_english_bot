@@ -1,5 +1,4 @@
-"""
-Site web de Coach English PRO MAX.
+"""Site web de Coach English PRO MAX.
 
 Tourne dans le même processus que le bot Telegram et partage sa base de données (core.py).
 Règle d'or : tout accès aux données se fait sur la boucle asyncio du bot. Les vues Flask (threads
@@ -13,6 +12,7 @@ import contextlib
 import hashlib
 import hmac
 import os
+import random
 import re
 import secrets
 import threading
@@ -71,6 +71,8 @@ EXAM_TTL = 2 * 3600
 MAX_EXAMS = 500
 
 NAV = [
+    ("/", "Accueil"),
+    ("/jeux", "Jouer"),
     ("/revision", "Révision"),
     ("/verbes", "Verbes"),
     ("/examen", "Examen"),
@@ -598,6 +600,11 @@ def create_app() -> Flask:
     def home() -> str:
         votd = VERBS[datetime.now(timezone.utc).date().toordinal() % len(VERBS)]  # même verbe toute la journée
         return render_template("home.html", title=None, votd=votd, **on_loop(svc_home))
+
+    @app.get("/jeux")
+    def games() -> str:
+        # jeux libres : sans compte, sans points, tout se passe dans le navigateur
+        return render_template("games.html", title="Jouer en apprenant", verbs=random.sample(VERBS, min(8, len(VERBS))))
 
     @app.get("/verbes")
     def verbs_page() -> str:
