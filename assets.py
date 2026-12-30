@@ -206,14 +206,6 @@ input[type=text],input[type=password],input[type=search],select{background:var(-
 .game p{margin:0 auto 8px}
 .game .word{font-size:2.8rem;line-height:1.1;margin-top:18px}
 .game .q{font-weight:600}
-.steps{display:flex;list-style:none;padding:0;margin:20px auto;max-width:18rem}
-.steps li{flex:1;position:relative;font-size:.8rem;color:var(--muted);padding-top:24px}
-.steps li::before{content:"";position:absolute;top:2px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--paper);border:2px solid var(--rule2);z-index:1;transition:background-color .3s,border-color .3s}
-.steps li+li::after{content:"";position:absolute;top:8px;right:50%;width:100%;height:2px;background:var(--rule2)}
-.steps li.done::before{background:var(--accent);border-color:var(--accent)}
-.steps li.done::after{background:var(--accent)}
-.steps li.now{color:var(--ink);font-weight:600}
-.steps li.now::before{border:3px solid var(--gold)}
 .choices{display:grid;gap:10px;margin:14px 0}
 .choice{font:500 1.15rem var(--serif);color:var(--ink);background:var(--surface);border:1px solid var(--rule2);border-radius:12px;min-height:54px;cursor:pointer;animation:rise .35s ease-out both}
 .choice:hover{border-color:var(--gold)}
@@ -245,27 +237,8 @@ nav.menu a{display:flex;align-items:center;justify-content:center;min-height:44p
 nav.menu a:hover{border-color:var(--accent)}
 nav.menu a:active{transform:translateY(2px);box-shadow:none}
 nav.menu a[aria-current=page]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:none}
-@media (min-width:700px){nav.menu{grid-template-columns:repeat(8,1fr)}}
-
-/* page des jeux */
-.picks{display:grid;gap:10px;margin:0 0 24px}
-.pick{text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--rule2);border-radius:14px;padding:14px 18px;cursor:pointer;box-shadow:0 3px 0 var(--rule2)}
-.pick b{display:block;font:600 1.15rem var(--serif)}
-.pick span{color:var(--muted);font-size:.9rem}
-.pick[aria-pressed=true]{border:2px solid var(--gold);box-shadow:0 3px 0 var(--gold)}
-.play{text-align:center}
-.play p{margin:0 auto 10px}
-.board-mem{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.mem{min-height:84px;font:600 1.05rem var(--serif);background:var(--accent);color:transparent;border:1px solid var(--accent);border-radius:12px;cursor:pointer;overflow-wrap:anywhere;transition:transform .2s,background-color .2s}
-.mem.open{background:var(--surface);color:var(--ink);border-color:var(--gold);animation:pop .3s ease-out}
-.mem.found{background:var(--wash);color:var(--ok);border-color:var(--ok)}
-.big{font:600 2rem var(--serif)}
-.pair{display:flex;gap:10px;justify-content:center}
-.pair .btn{flex:1}
-.letters{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0}
-.letter{width:48px;height:52px;font:600 1.3rem var(--serif);color:var(--ink);background:var(--surface);border:1px solid var(--rule2);border-radius:10px;box-shadow:0 3px 0 var(--rule2);cursor:pointer}
-.letter:disabled{opacity:.25;box-shadow:none}
-.letter.bad{border-color:var(--pen);color:var(--pen);animation:shake .4s}
+nav.menu a:last-child{grid-column:span 2}
+@media (min-width:700px){nav.menu{grid-template-columns:repeat(7,1fr)}nav.menu a:last-child{grid-column:auto}}
 
 /* verbe du jour : titre en bandeau en haut de la case */
 .votd{padding:0;overflow:hidden;border:2px solid var(--accent);box-shadow:0 12px 28px -18px var(--accent)}
@@ -274,6 +247,23 @@ nav.menu a[aria-current=page]{background:var(--accent);border-color:var(--accent
 @media (prefers-color-scheme:dark){.votd-title span{color:var(--accent-ink)}}
 .votd>.forms,.votd>.fr,.votd>.speak{margin-left:20px;margin-right:20px}
 .votd>.speak{margin-bottom:18px}
+
+/* bouton écouter */
+.speak,.btn.speak,.speak[aria-busy=true]{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:.5rem 1.15rem;font:600 .95rem var(--sans);color:var(--accent-ink);background:var(--accent);border:2px solid var(--accent);border-radius:999px;box-shadow:0 8px 18px -10px var(--accent);cursor:pointer;opacity:1;animation:none}
+.speak:hover{text-decoration:none;filter:brightness(1.1)}
+.speak:active{transform:scale(.96)}
+.speak::before{content:"";flex:none;width:20px;height:20px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6h4l5 4V5L8 9z' fill='black'/%3E%3Cpath d='M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6h4l5 4V5L8 9z' fill='black'/%3E%3Cpath d='M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12'/%3E%3C/svg%3E") center/contain no-repeat}
+.speak[data-src$="slow=1"]{background:var(--surface);color:var(--accent);box-shadow:none}
+.speak[data-state=loading]::before{-webkit-mask:none;mask:none;background:none;width:14px;height:14px;margin:0 3px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+.speak[data-state=playing]::before{-webkit-mask:none;mask:none;width:4px;height:16px;margin:0 8px;border-radius:2px;box-shadow:-7px 0 0 currentColor,7px 0 0 currentColor;animation:wave .7s ease-in-out infinite alternate}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes wave{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+[data-play]{margin-bottom:16px}
+.listen{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px}
+.listen .speak{min-height:56px;padding:.5rem .6rem}
+/* dans la liste des verbes : bouton rond, sans texte */
+table.verbs .speak{width:44px;height:44px;padding:0;gap:0;font-size:0;box-shadow:none}
+@media (max-width:480px){table.verbs th,table.verbs td{padding:8px 5px;font-size:.9rem;overflow-wrap:anywhere}table.verbs th{font-size:.75rem}table.verbs .speak{width:40px;height:40px;min-height:40px}}
 
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -284,22 +274,32 @@ nav.menu a[aria-current=page]{background:var(--accent);border-color:var(--accent
 JS = r"""
 (function(){
   'use strict';
+  // bouton écouter : chargement, lecture, puis retour au repos ; un second appui arrête
   var current = null;
+  function stop(){
+    if(!current) return;
+    var c = current; current = null;
+    c.audio.pause();
+    c.btn.removeAttribute('aria-busy'); c.btn.removeAttribute('data-state');
+  }
   document.addEventListener('click', function(ev){
     var btn = ev.target.closest('.speak');
     if(!btn) return;
     ev.preventDefault();
-    if(btn.getAttribute('aria-busy') === 'true') return;
     var src = btn.getAttribute('data-src');
-    if(!src) return;
-    if(current){ try{ current.pause(); }catch(e){} }
-    btn.setAttribute('aria-busy','true');
-    var audio = new Audio(src);
-    current = audio;
-    var done = function(){ btn.removeAttribute('aria-busy'); };
-    audio.addEventListener('ended', done);
-    audio.addEventListener('error', function(){ done(); alert('La voix est indisponible pour le moment. Réessaie dans un instant.'); });
-    audio.play().catch(function(){ done(); });
+    var same = current && current.btn === btn;
+    stop();
+    if(same || !src) return;
+    var audio = new Audio(src), mine = current = {audio:audio, btn:btn};
+    btn.setAttribute('aria-busy','true'); btn.setAttribute('data-state','loading');
+    audio.addEventListener('playing', function(){ if(current === mine) btn.setAttribute('data-state','playing'); });
+    audio.addEventListener('ended', function(){ if(current === mine) stop(); });
+    var fail = function(){
+      if(current !== mine) return;
+      stop(); alert('La voix est indisponible pour le moment. Réessaie dans un instant.');
+    };
+    audio.addEventListener('error', fail);
+    audio.play().catch(fail);
   });
   var reduce = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
   if(!reduce){
@@ -354,37 +354,42 @@ JS = r"""
     });
     var list = document.querySelector('[data-list]'), start = document.querySelector('[data-play]');
     var box = $('.choices'), next = $('[data-next]'), mascot = $('.mascot'), bar = $('.progress i');
-    var queue, n, score, total;
-    var steps = game.querySelectorAll('.steps li');
-    var mark = function(done){ Array.prototype.forEach.call(steps, function(s, i){ s.className = i < done ? 'done' : (i === done ? 'now' : ''); }); };
+    var queue, kinds, n, score, total, missed;
+    var retry = $('[data-retry]');
+    var KINDS = {
+      past:{from:'base', ask:'Quel est le prétérit (past) ?'},
+      pp:{from:'base', ask:'Quel est le participe passé ?'},
+      fr:{from:'base', ask:'Que veut dire ce verbe ?'},
+      base:{from:'fr', ask:'Quel est le verbe anglais ?'}
+    };
     var shuffle = function(x){ for(var i = x.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = x[i]; x[i] = x[j]; x[j] = t; } return x; };
     var mood = function(m){ mascot.setAttribute('class','mascot'); void mascot.getBoundingClientRect(); if(m) mascot.setAttribute('class','mascot is-' + m); };
     var ask = function(){
-      box.textContent = ''; next.hidden = true; mood('');
+      box.textContent = ''; next.hidden = true; retry.hidden = true; mood('');
       bar.style.width = (n * 100 / total) + '%';
       $('.one').hidden = n === total;
       if(n === total){
         var good = score * 2 >= total;
         $('.q').textContent = score + '/' + total;
-        $('.msg').textContent = good ? 'Retour au présent : très beau voyage.' : 'Encore un voyage pour les ancrer.';
+        $('.msg').textContent = good ? 'Très bonne compréhension.' : 'Relis la liste puis recommence.';
         mood(good ? 'happy' : 'sad'); if(score * 5 >= total * 4) party(50);
-        next.textContent = 'Recommencer'; next.hidden = false; return;
+        next.textContent = 'Recommencer'; next.hidden = false; retry.hidden = !missed.length; return;
       }
-      var v = queue[Math.floor(n / 2)], key = n % 2 ? 'pp' : 'past', answer = v[key], options = [answer];
-      var pool = [v.base, v.past, v.pp];
+      var v = queue[n], key = kinds[n], answer = v[key], options = [answer];
+      var pool = key === 'past' || key === 'pp' ? [v.base, v.past, v.pp] : [];
       verbs.forEach(function(o){ pool.push(o[key]); });
       shuffle(pool).forEach(function(w){ if(options.length < 3 && options.indexOf(w) < 0) options.push(w); });
-      $('.word').textContent = v.base; $('.fr').textContent = v.fr; mark(1 + n % 2);
-      $('.q').textContent = key === 'pp' ? 'Avec « have », « ' + v.base + ' » devient… ?' : 'Hier, « ' + v.base + ' » devient… ?';
+      $('.word').textContent = v[KINDS[key].from];
+      $('.q').textContent = KINDS[key].ask;
       $('.msg').textContent = '';
       shuffle(options).forEach(function(w){
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'choice'; b.textContent = w;
         b.onclick = function(){
-          var ok = w === answer; if(ok) score++;
+          var ok = w === answer; if(ok) score++; else missed.push({verb:v, kind:key});
           Array.prototype.forEach.call(box.children, function(c){ c.disabled = true; if(c.textContent === answer) c.classList.add('yes'); });
           if(!ok) b.classList.add('bad');
-          mood(ok ? 'happy' : 'sad'); mark(2 + n % 2);
+          mood(ok ? 'happy' : 'sad');
           $('.msg').textContent = ok ? 'Exact.' : 'La bonne forme : « ' + answer + ' ».';
           n++; bar.style.width = (n * 100 / total) + '%';
           next.textContent = 'Continuer'; next.hidden = false;
@@ -392,96 +397,17 @@ JS = r"""
         box.appendChild(b);
       });
     };
-    var play = function(){ queue = shuffle(verbs.slice()); total = queue.length * 2; n = 0; score = 0; list.hidden = true; start.hidden = true; game.hidden = false; ask(); window.scrollTo(0, 0); };
+    var play = function(){ queue = shuffle(verbs.slice()); kinds = []; while(kinds.length < queue.length) kinds = kinds.concat(shuffle(['past','pp','fr','base'])); kinds = shuffle(kinds.slice(0, queue.length)); begin(); };
+    var begin = function(){ total = queue.length; n = 0; missed = []; score = 0; list.hidden = true; start.hidden = true; game.hidden = false; ask(); window.scrollTo(0, 0); };
     start.hidden = false;
     start.addEventListener('click', play);
+    // rejoue seulement les questions ratées, à l'identique
+    retry.addEventListener('click', function(){
+      var again = shuffle(missed.slice());
+      queue = again.map(function(m){ return m.verb; }); kinds = again.map(function(m){ return m.kind; });
+      score = 0; begin();
+    });
     next.addEventListener('click', function(){ if(n === total && next.textContent === 'Recommencer') play(); else ask(); });
-  }
-  // page des jeux : mémoire, vrai ou faux, lettres mélangées (aucun point enregistré)
-  var arena = document.querySelector('[data-arena]');
-  if(arena){
-    var data = Array.prototype.map.call(arena.querySelectorAll('[data-v]'), function(e){ return e.dataset; });
-    var stage = arena.querySelector('.stage'), seal = arena.querySelector('.mascot'), timer = null, session = 0;
-    var mix = function(x){ x = x.slice(); for(var i = x.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = x[i]; x[i] = x[j]; x[j] = t; } return x; };
-    var el = function(tag, cls, text, parent){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; if(tag === 'button') e.type = 'button'; (parent || stage).appendChild(e); return e; };
-    var feel = function(m){ seal.setAttribute('class','mascot'); void seal.getBoundingClientRect(); if(m) seal.setAttribute('class','mascot is-' + m); };
-    var end = function(text, again){ clearInterval(timer); stage.textContent = ''; feel('happy'); el('p','big',text); el('button','btn','Rejouer').onclick = again; party(50); };
-    var games = {
-      memoire: function(){
-        el('p','muted','Associe chaque verbe à son prétérit.');
-        var info = el('p','','0 essai'), board = el('div','board-mem'), cards = [], first = null, busy = false, tries = 0, found = 0, mine = session;
-        var chosen = mix(data).slice(0, 6);
-        chosen.forEach(function(v, i){ cards.push({id:i, type:'base', text:v.base}, {id:i, type:'past', text:v.past}); });
-        mix(cards).forEach(function(c){
-          var b = el('button','mem', c.text, board);
-          b.setAttribute('aria-label','Carte cachée');
-          b.onclick = function(){
-            if(busy || b.classList.contains('open') || b.classList.contains('found')) return;
-            b.classList.add('open'); b.removeAttribute('aria-label');
-            if(!first){ first = {b:b, c:c}; return; }
-            var a = first; first = null; tries++; info.textContent = tries + (tries > 1 ? ' essais' : ' essai');
-            if(a.c.id === c.id && a.c.type !== c.type){
-              [a.b, b].forEach(function(x){ x.classList.remove('open'); x.classList.add('found'); });
-              feel('happy');
-              if(++found === chosen.length) setTimeout(function(){ if(mine === session) end('Trouvé en ' + tries + ' essais', function(){ run('memoire'); }); }, 600);
-            } else {
-              busy = true; feel('sad');
-              setTimeout(function(){ [a.b, b].forEach(function(x){ x.classList.remove('open'); x.setAttribute('aria-label','Carte cachée'); }); busy = false; }, 1100);
-            }
-          };
-        });
-      },
-      vrai: function(){
-        var left = 45, score = 0, clock = el('p','muted','45 s'), q = el('p','big',''), row = el('div','pair'), note = el('p','',''), truth;
-        var next = function(){
-          var v = mix(data)[0], ok = v.ok.split('|').concat(v.past);
-          var wrong = [v.pp, v.base].concat(data.map(function(o){ return o.past; })).filter(function(w){ return ok.indexOf(w) < 0; });
-          truth = !wrong.length || Math.random() < .5;
-          q.textContent = 'Hier : ' + v.base + ' → ' + (truth ? v.past : mix(wrong)[0]);
-          q.dataset.answer = v.past;
-        };
-        ['Vrai','Faux'].forEach(function(label){
-          el('button','btn', label, row).onclick = function(){
-            var good = (label === 'Vrai') === truth; if(good) score++;
-            feel(good ? 'happy' : 'sad');
-            note.textContent = (good ? 'Exact. ' : 'Raté. ') + 'Prétérit : ' + q.dataset.answer + '. Score : ' + score;
-            next();
-          };
-        });
-        next();
-        timer = setInterval(function(){ clock.textContent = --left + ' s'; if(left <= 0) end(score + ' bonne(s) réponse(s)', function(){ run('vrai'); }); }, 1000);
-      },
-      lettres: function(){
-        var rounds = mix(data).slice(0, 5), n = 0, mine = session;
-        var turn = function(){
-          if(mine !== session) return;
-          if(n === rounds.length){ end('Les ' + n + ' mots sont reconstruits', function(){ run('lettres'); }); return; }
-          stage.textContent = ''; feel('');
-          var v = rounds[n], word = v.first, pos = 0;
-          el('p','muted','Mot ' + (n + 1) + ' sur ' + rounds.length);
-          el('p','','Écris le prétérit de « ' + v.base + ' » (' + v.fr + ')');
-          var out = el('p','big', new Array(word.length + 1).join('_ ')), box = el('div','letters');
-          mix(word.split('')).forEach(function(ch){
-            var b = el('button','letter', ch, box);
-            b.onclick = function(){
-              if(ch !== word[pos]){ b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); return; }
-              b.disabled = true; pos++;
-              out.textContent = word.slice(0, pos) + new Array(word.length - pos + 1).join(' _');
-              if(pos === word.length){ n++; feel('happy'); setTimeout(turn, 900); }
-            };
-          });
-        };
-        turn();
-      }
-    };
-    var run = function(name){
-      clearInterval(timer); session++; stage.textContent = ''; feel('');
-      Array.prototype.forEach.call(arena.querySelectorAll('.pick'), function(p){ p.setAttribute('aria-pressed', p.getAttribute('data-game-name') === name ? 'true' : 'false'); });
-      games[name]();
-      arena.querySelector('.play').hidden = false;
-      arena.querySelector('.play').scrollIntoView({block:'start'});
-    };
-    Array.prototype.forEach.call(arena.querySelectorAll('.pick'), function(p){ p.onclick = function(){ run(p.getAttribute('data-game-name')); }; });
   }
   var first = document.querySelector('[data-autofocus]');
   if(first && window.matchMedia('(min-width:700px)').matches){ first.focus(); }
