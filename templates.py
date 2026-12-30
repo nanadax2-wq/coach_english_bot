@@ -146,12 +146,21 @@ TEMPLATES["revision.html"] = """{% extends "base.html" %}
 {% block content %}
 <h1>{{ group_name }}</h1>
 {% if not user_name and group != 'HARD' %}<div class="note"><p>Sans compte, les fiches sont tirées au hasard. <a href="/inscription">Crée un compte</a> pour ne jamais revoir les mêmes verbes avant d'avoir fait le tour du groupe.</p></div>{% endif %}
+<p class="muted small" id="aide-cartes" hidden>Devine le prétérit et le participe passé, puis touche la carte. <span id="vues" role="status"></span></p>
+<div class="cards" hidden>{% for v in batch %}
+ <button class="card" type="button" aria-pressed="false">
+  <span class="face front"><span class="word">{{ v.base }}</span><span class="muted small">{{ v.fr }}</span></span>
+  <span class="face back" aria-hidden="true"><span class="word">{{ fmt_past(v) }}</span><span class="word">{{ fmt_pp(v) }}</span><span class="muted small">prétérit · participe passé</span></span>
+ </button>{% endfor %}
+</div>
+<details class="liste" open><summary>Voir la liste complète</summary>
 <div class="scroll">
 <table class="verbs">
  <thead><tr><th scope="col">Base</th><th scope="col">Prétérit</th><th scope="col">Participe passé</th><th scope="col">Français</th></tr></thead>
  <tbody>{% for v in batch %}<tr><td class="b">{{ v.base }}</td><td>{{ fmt_past(v) }}</td><td>{{ fmt_pp(v) }}</td><td class="fr">{{ v.fr }}</td></tr>{% endfor %}</tbody>
 </table>
 </div>
+</details>
 <div class="row">
  <button class="btn speak" type="button" data-src="/voix/revision?v={{ bases }}" >Écouter ces verbes</button>
  <button class="speak" type="button" data-src="/voix/revision?v={{ bases }}&slow=1">écouter lentement</button>
@@ -186,11 +195,11 @@ TEMPLATES["hard.html"] = """{% extends "base.html" %}
 TEMPLATES["exam_question.html"] = """{% extends "base.html" %}
 {% block content %}
 {% if fb %}
- <div class="fb {{ fb.kind }}"><b>{{ fb.text }}</b>{% if fb.expected %}<small>Réponse attendue : {{ fb.expected }}</small>{% endif %}</div>
+ <div class="fb {{ fb.kind }}" role="status" data-streak="{{ fb.streak or 0 }}">{% if fb.kind == 'good' %}<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>{% endif %}<b>{{ fb.text }}</b>{% if fb.streak and fb.streak|int > 1 %}<span class="streak"><span aria-hidden="true">🔥</span> {{ fb.streak }} d'affilée</span>{% endif %}{% if fb.expected %}<small>Réponse attendue : {{ fb.expected }}</small>{% endif %}</div>
 {% endif %}
 {% if error %}<div class="flash err" role="alert">{{ error }}</div>{% endif %}
 <div class="qhead"><span>{{ 'Entraînement' if practice else 'Examen' }}</span><span>Question {{ number }}/{{ total }}</span></div>
-<div class="progress" aria-hidden="true"><i style="width:{{ percent }}%"></i></div>
+<div class="progress" aria-hidden="true"><i data-from="{{ ((number - 2) * 100 / total)|round|int if number > 1 else 0 }}" data-to="{{ percent }}"></i></div>
 {% if mode == 'base' %}
  <div class="prompt">{{ word|upper }}</div>
  <p class="ask">Écris le prétérit, le participe passé et la traduction.</p>
@@ -219,7 +228,7 @@ TEMPLATES["exam_question.html"] = """{% extends "base.html" %}
 
 TEMPLATES["exam_result.html"] = """{% extends "base.html" %}
 {% block content %}
-{% if fb %}<div class="fb {{ fb.kind }}"><b>{{ fb.text }}</b>{% if fb.expected %}<small>Réponse attendue : {{ fb.expected }}</small>{% endif %}</div>{% endif %}
+{% if fb %}<div class="fb {{ fb.kind }}" role="status" data-streak="{{ fb.streak or 0 }}">{% if fb.kind == 'good' %}<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>{% endif %}<b>{{ fb.text }}</b>{% if fb.streak and fb.streak|int > 1 %}<span class="streak"><span aria-hidden="true">🔥</span> {{ fb.streak }} d'affilée</span>{% endif %}{% if fb.expected %}<small>Réponse attendue : {{ fb.expected }}</small>{% endif %}</div>{% endif %}
 {% if o.practice %}
  <h1>Entraînement terminé</h1>
  <p class="mark">{{ o.score }}/{{ o.total }}</p>
@@ -228,7 +237,7 @@ TEMPLATES["exam_result.html"] = """{% extends "base.html" %}
  <a class="btn" href="/difficiles">Continuer</a>
 {% else %}
  <h1>Examen terminé</h1>
- <p class="mark" data-count="{{ o.mark }}" data-suffix="/20">{{ o.mark }}/20</p>
+ <p class="mark"{% if o.mark >= 14 %} data-confetti{% endif %} data-count="{{ o.mark }}" data-suffix="/20">{{ o.mark }}/20</p>
  <p>Réponses justes : <strong>{{ o.score }}/{{ o.total }}</strong>. Points gagnés : <strong>{{ o.points }}</strong>.</p>
  <p>{% if o.new_record %}<strong>Nouveau record.</strong>{% else %}Ton record : <strong>{{ o.best }}/20</strong>.{% endif %}</p>
  <div class="row"><a class="btn" href="/examen">Nouvel examen</a><a href="/classement">Voir le classement</a></div>

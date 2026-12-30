@@ -215,6 +215,7 @@ class WebExam:
     session: ExamSession
     picked: int = -1  # index de la question dont le sens (base/fr) est déjà tiré
     feedback: dict[str, str] | None = None
+    streak: int = 0  # bonnes réponses d'affilée
     result: core.ExamOutcome | None = None
     touched: float = field(default_factory=time.monotonic)
 
@@ -396,8 +397,9 @@ async def svc_answer(uid: str, token: str | None, index: int, parts: list[str]) 
     if sess.finished or index != sess.index or exam.picked != sess.index:
         return "stale"
     correct, expected = await core.submit_answer(uid, sess, parts)
+    exam.streak = exam.streak + 1 if correct else 0
     exam.feedback = (
-        {"kind": "good", "text": "Juste."}
+        {"kind": "good", "text": "Juste.", "streak": str(exam.streak)}
         if correct
         else {"kind": "wrong", "text": "Pas tout à fait.", "expected": expected}
     )
@@ -412,6 +414,7 @@ async def svc_skip(uid: str, token: str | None, index: int) -> str:
     if sess.finished or index != sess.index or exam.picked != sess.index:
         return "stale"
     expected = await core.skip_question(uid, sess)
+    exam.streak = 0
     exam.feedback = {"kind": "skip", "text": "Question passée, 0 point.", "expected": expected}
     return await _after_step(uid, exam)
 

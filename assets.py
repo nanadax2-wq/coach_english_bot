@@ -91,7 +91,7 @@ input::placeholder{color:var(--muted);opacity:.7}
 .flash.err{border-left-color:var(--pen);color:var(--pen)}
 
 .progress{height:4px;background:var(--rule);border-radius:2px;margin:8px 0 28px;overflow:hidden}
-.progress i{display:block;height:100%;background:var(--accent)}
+.progress i{display:block;width:0;height:100%;background:var(--accent);transition:width .6s ease-out}
 .qhead{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem}
 .prompt{font-size:clamp(2rem,9vw,3rem);font-weight:700;line-height:1.1;letter-spacing:-.02em;margin:4px 0 8px;overflow-wrap:anywhere}
 .ask{color:var(--muted);margin-bottom:16px}
@@ -128,7 +128,6 @@ table.board .days{display:block;font-weight:400;font-size:.8rem;color:var(--mute
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes shake{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 @keyframes pop{0%{transform:scale(.97);opacity:0}60%{transform:scale(1.015)}100%{transform:none;opacity:1}}
 @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
@@ -146,7 +145,6 @@ table.verbs tbody tr{animation:fade .4s ease-out both}
 .index>:nth-child(4),table.board tr:nth-child(4),dl.ledger>div:nth-child(4),table.verbs tbody tr:nth-child(4){animation-delay:.2s}
 .index>:nth-child(5),table.board tr:nth-child(5),dl.ledger>div:nth-child(5),table.verbs tbody tr:nth-child(5){animation-delay:.25s}
 .index>:nth-child(n+6),table.board tr:nth-child(n+6),dl.ledger>div:nth-child(n+6),table.verbs tbody tr:nth-child(n+6){animation-delay:.3s}
-.progress i{transform-origin:left;animation:grow .7s .1s ease-out both}
 .prompt{animation:rise .35s .05s ease-out both}
 .answers .field{animation:rise .4s ease-out both}
 .answers .field:nth-child(1){animation-delay:.1s}.answers .field:nth-child(2){animation-delay:.18s}.answers .field:nth-child(3){animation-delay:.26s}
@@ -155,6 +153,25 @@ table.verbs tbody tr{animation:fade .4s ease-out both}
 .fb.skip{animation:fade .35s ease-out both}
 .mark{animation:pop .5s .1s ease-out both}
 .speak[aria-busy=true]{opacity:1;animation:pulse 1s ease-in-out infinite}
+
+/* cartes à retourner */
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));margin:0 0 20px}
+.cards[hidden]{display:none}
+.card{display:grid;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;perspective:700px;animation:rise .4s ease-out both}
+.face{grid-area:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:8rem;padding:12px;border:1px solid var(--rule2);border-radius:10px;background:var(--surface);backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .45s}
+.face .word{font-weight:700;font-size:1.25rem;line-height:1.2;overflow-wrap:anywhere}
+.back{transform:rotateY(180deg);border-color:var(--accent)}
+.card[aria-pressed=true] .front{transform:rotateY(-180deg)}
+.card[aria-pressed=true] .back{transform:none}
+details.liste{margin:0 0 20px}
+details.liste summary{cursor:pointer;color:var(--accent);margin-bottom:10px}
+
+/* coche, série et confettis */
+.tick{width:1.2em;height:1.2em;vertical-align:-.2em;margin-right:6px;fill:none;stroke:var(--ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.tick path{stroke-dasharray:28;animation:draw .5s .15s ease-out both}
+@keyframes draw{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
+.streak{display:inline-block;margin-left:10px;font-weight:650;animation:pop .5s .3s ease-out both}
+.confetti{position:fixed;width:8px;height:12px;pointer-events:none;z-index:20}
 
 /* retours au survol, au toucher et au focus */
 .btn,.linkbtn,.speak,a,nav.menu a,.tabs a,input,select,.index a.item{transition:background-color .18s,color .18s,border-color .18s,box-shadow .18s,transform .15s,filter .18s}
@@ -212,6 +229,59 @@ JS = r"""
       requestAnimationFrame(step);
     });
   }
+  // barre de progression : part de la question précédente
+  var bar = document.querySelector('.progress i');
+  if(bar){
+    bar.style.width = bar.getAttribute('data-from') + '%';
+    void bar.offsetWidth;
+    bar.style.width = bar.getAttribute('data-to') + '%';
+  }
+
+  // cartes à retourner (sans JavaScript, seule la liste reste)
+  var deck = document.querySelector('.cards');
+  if(deck){
+    var cards = deck.querySelectorAll('.card'), seen = [];
+    deck.hidden = false;
+    document.getElementById('aide-cartes').hidden = false;
+    document.querySelector('details.liste').open = false;
+    deck.addEventListener('click', function(ev){
+      var card = ev.target.closest('.card');
+      if(!card) return;
+      var flipped = card.getAttribute('aria-pressed') !== 'true';
+      card.setAttribute('aria-pressed', flipped);
+      card.querySelector('.front').setAttribute('aria-hidden', flipped);
+      card.querySelector('.back').setAttribute('aria-hidden', !flipped);
+      if(seen.indexOf(card) < 0){
+        seen.push(card);
+        document.getElementById('vues').textContent = seen.length + '/' + cards.length + ' découvertes';
+        if(seen.length === cards.length) confetti(30);
+      }
+    });
+  }
+
+  // confettis : séries de 3 bonnes réponses et notes à partir de 14/20
+  function confetti(n){
+    if(reduce || !document.body.animate) return;
+    var colors = ['#1d4ed8','#60a5fa','#15803d','#f59e0b','#b91c1c'];
+    for(var i = 0; i < n; i++){
+      var p = document.createElement('i');
+      p.className = 'confetti';
+      p.setAttribute('aria-hidden','true');
+      p.style.left = Math.random() * 100 + 'vw';
+      p.style.top = '-20px';
+      p.style.background = colors[i % colors.length];
+      document.body.appendChild(p);
+      p.animate([
+        {transform:'none', opacity:1},
+        {transform:'translate(' + (Math.random() * 120 - 60) + 'px,' + (window.innerHeight * (.5 + Math.random() * .5)) + 'px) rotate(' + (Math.random() * 720) + 'deg)', opacity:0}
+      ], {duration:1100 + Math.random() * 700, easing:'cubic-bezier(.2,.6,.4,1)', fill:'forwards'}).onfinish = function(){ this.effect.target.remove(); };
+    }
+  }
+  var fb = document.querySelector('.fb.good');
+  var streak = fb ? parseInt(fb.getAttribute('data-streak'), 10) : 0;
+  if(document.querySelector('[data-confetti]')) confetti(80);
+  else if(streak && streak % 3 === 0) confetti(30);
+
   var first = document.querySelector('[data-autofocus]');
   if(first && window.matchMedia('(min-width:700px)').matches){ first.focus(); }
 })();
