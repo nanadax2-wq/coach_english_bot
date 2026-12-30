@@ -91,7 +91,7 @@ input::placeholder{color:var(--muted);opacity:.7}
 .flash.err{border-left-color:var(--pen);color:var(--pen)}
 
 .progress{height:4px;background:var(--rule);border-radius:2px;margin:8px 0 28px;overflow:hidden}
-.progress i{display:block;height:100%;background:var(--accent)}
+.progress i{display:block;width:0;height:100%;background:var(--accent)}
 .qhead{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem}
 .prompt{font-size:clamp(2rem,9vw,3rem);font-weight:700;line-height:1.1;letter-spacing:-.02em;margin:4px 0 8px;overflow-wrap:anywhere}
 .ask{color:var(--muted);margin-bottom:16px}
@@ -167,6 +167,70 @@ table.verbs tbody tr:hover td{background:var(--surface)}
 table.board tr:hover td{background:var(--surface)}
 nav.menu a,.tabs a{position:relative}
 input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent);outline:none}
+/* thème « machine à remonter le temps » : nuit étoilée, ambre, billets de voyage */
+:root{--paper:#14123a;--surface:#211d55;--ink:#fff6e0;--muted:#bdb6e6;--rule:#37317a;--rule2:#5a52a8;
+  --accent:#ffb547;--accent-ink:#1b1440;--pen:#ff7a89;--ok:#55e6b5;--wash:#2a2566;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color-scheme:dark}
+body{background:radial-gradient(1.5px 1.5px at 20% 30%,#fff9,transparent),radial-gradient(1px 1px at 70% 60%,#fff7,transparent),radial-gradient(2px 2px at 45% 85%,#ffd88a88,transparent),radial-gradient(1px 1px at 90% 15%,#fff8,transparent),var(--paper);background-size:190px 230px,140px 170px,260px 310px,110px 130px,auto}
+header.top{background:transparent}
+h1,h2,.logo,.prompt,.mark,.game .q{font-family:var(--serif);letter-spacing:0}
+.logo{color:var(--accent);font-style:italic;font-size:1.35rem}
+h1{font-style:italic}
+.btn{border-radius:999px;font-weight:700;min-height:50px;padding:.7rem 1.4rem;box-shadow:0 0 0 4px #ffb54733,0 0 22px #ffb54755}
+.btn:hover{box-shadow:0 0 0 6px #ffb54733,0 0 30px #ffb54788}
+.btn.ghost{box-shadow:none}
+.btn.speak{padding:.7rem 1.4rem;color:var(--accent-ink);background:var(--accent)}
+input[type=text],input[type=password],input[type=search],select{background:var(--surface);border-radius:4px;border-width:0 0 3px}
+.votd{background:var(--surface);border:1px dashed var(--accent);border-radius:4px}
+/* menus en billets : encoches sur les côtés */
+.index{border:0;border-radius:0;overflow:visible;display:grid;gap:14px}
+.index a.item,.index form.item{border:0;padding:18px 26px;color:#241a4d;background:var(--c,#ffe3ab);-webkit-mask:radial-gradient(circle 11px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 11px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat}
+.index>:first-child{border:0}
+.index>:nth-child(3n+2){--c:#c9f4e4}.index>:nth-child(3n){--c:#ffd3da}
+.index a.item:hover{background:var(--c,#ffe3ab)}
+.index form.item{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.index .t{font:italic 700 1.3rem var(--serif)}
+.index .d,.index .muted{color:#4d427c}
+.index .btn{background:#241a4d;color:#ffe3ab;box-shadow:none;border:0}
+/* frise du temps */
+.progress{height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--rule2) 0 8px,transparent 8px 14px)}
+.progress i{background:var(--accent);box-shadow:0 0 12px var(--accent)}
+.prompt{color:var(--accent)}
+
+/* mascotte : une montre à gousset vivante */
+.mascot{display:block;width:120px;height:120px;flex:none;margin:0 auto 8px;overflow:visible;animation:swing 3s ease-in-out infinite;transform-origin:50% 0}
+.mascot .case{fill:var(--accent)}.mascot .face{fill:#fff6e0}.mascot .dot{fill:#241a4d}
+.mascot .line{fill:none;stroke:#241a4d;stroke-width:4;stroke-linecap:round}
+.mascot .hand{stroke:#c2571a;stroke-width:3;stroke-linecap:round;transform-origin:50px 56px}
+.mascot .sad,.mascot .crack{display:none}
+.mascot.is-happy{animation:hop .9s ease-out 2}
+.mascot.is-happy .hand{animation:rewind .9s ease-in-out 2}
+.mascot.is-sad{animation:glitch .5s steps(2) 2}
+.mascot.is-sad .case{fill:#8d86c9}.mascot.is-sad .smile{display:none}.mascot.is-sad .sad,.mascot.is-sad .crack{display:inline}
+@keyframes swing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes hop{40%{transform:translateY(-26px) scale(1.1)}}
+@keyframes rewind{to{transform:rotate(-720deg)}}
+@keyframes glitch{25%{transform:translate(-9px,3px) skewX(14deg)}75%{transform:translate(9px,-3px) skewX(-14deg)}}
+.fb .mascot{grid-row:span 2;width:70px;height:70px;margin:0}
+.fb.good,.fb.wrong{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;font-size:1.15rem;padding:14px;border-width:2px;border-color:var(--ok)}
+.fb.wrong{border-color:var(--pen)}
+.mark{text-align:center;color:var(--accent);font-size:clamp(4rem,22vw,7rem);text-shadow:0 0 30px #ffb54777}
+
+/* mini-jeu */
+.game{text-align:center;margin:0 0 24px}
+.game p{margin:0 auto 10px}
+.game .q{font-size:1.5rem;font-weight:700}
+.choices{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin:20px 0;perspective:600px}
+.choice{font:italic 700 1.2rem var(--serif);color:var(--ink);background:var(--surface);border:2px solid var(--rule2);outline:1px dashed var(--rule2);outline-offset:4px;border-radius:50%;width:104px;height:104px;cursor:pointer;overflow-wrap:anywhere;animation:warp .5s ease-out both}
+.choice:nth-child(2){animation-delay:.1s}.choice:nth-child(3){animation-delay:.2s}
+@keyframes warp{from{opacity:0;transform:scale(.2) rotate(-180deg)}}
+.choice:disabled{cursor:default;opacity:.35;animation:none}
+.choice.yes{opacity:1;background:var(--ok);border-color:var(--ok);color:#0c2b22;box-shadow:0 0 30px var(--ok);animation:pop .5s ease-out}
+.choice.bad{opacity:1;border-color:var(--pen);color:var(--pen);animation:shake .45s}
+[hidden]{display:none!important}
+
+.confetti{position:fixed;left:50%;top:40%;width:14px;height:14px;pointer-events:none;z-index:10;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   @view-transition{navigation:none}
@@ -211,6 +275,79 @@ JS = r"""
       }
       requestAnimationFrame(step);
     });
+  }
+  // barre de progression : la CSP bloque les attributs style, on passe par le script
+  var bar = document.querySelector('[data-percent]');
+  if(bar) bar.style.width = bar.getAttribute('data-percent') + '%';
+  // confettis
+  function party(n){
+    if(reduce || !document.body.animate) return;
+    var colors = ['#ffb547','#fff6e0','#55e6b5','#ff7a89'];
+    for(var i = 0; i < n; i++){
+      (function(i){
+        var p = document.createElement('i');
+        p.className = 'confetti';
+        p.setAttribute('aria-hidden','true');
+        var angle = Math.random() * 6.283, far = 30 + Math.random() * 60;
+        p.style.background = colors[i % colors.length];
+        document.body.appendChild(p);
+        p.animate([
+          {transform:'translate(0,0) scale(.2)', opacity:1},
+          {transform:'translate(' + (Math.cos(angle) * far) + 'vw,' + (Math.sin(angle) * far) + 'vh) scale(' + (1 + Math.random()) + ') rotate(180deg)', opacity:0}
+        ], {duration:1100 + Math.random() * 900, delay:Math.random() * 500, easing:'ease-out', fill:'backwards'})
+        .onfinish = function(){ p.remove(); };
+      })(i);
+    }
+  }
+  if(document.querySelector('[data-confetti]')) party(130);
+
+  // mini-jeu de révision (entraînement libre : aucun point enregistré)
+  var game = document.querySelector('[data-game]');
+  if(game){
+    var $ = function(s){ return game.querySelector(s); };
+    var verbs = Array.prototype.map.call(document.querySelectorAll('tr[data-base]'), function(r){
+      return {base:r.getAttribute('data-base'), past:r.getAttribute('data-past'), pp:r.getAttribute('data-pp')};
+    });
+    var list = document.querySelector('[data-list]'), start = document.querySelector('[data-play]');
+    var box = $('.choices'), next = $('[data-next]'), mascot = $('.mascot'), bar = $('.progress i');
+    var queue, n, score;
+    var shuffle = function(x){ for(var i = x.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = x[i]; x[i] = x[j]; x[j] = t; } return x; };
+    var mood = function(m){ mascot.setAttribute('class','mascot'); void mascot.getBoundingClientRect(); if(m) mascot.setAttribute('class','mascot is-' + m); };
+    var ask = function(){
+      box.textContent = ''; next.hidden = true; mood('');
+      bar.style.width = (n * 100 / queue.length) + '%';
+      if(n === queue.length){
+        var good = score * 2 >= queue.length;
+        $('.q').textContent = score + '/' + queue.length;
+        $('.msg').textContent = good ? 'Voyage réussi, retour au présent !' : 'La machine a calé. On repart ?';
+        mood(good ? 'happy' : 'sad'); if(score * 5 >= queue.length * 4) party(130);
+        next.textContent = 'Repartir'; next.hidden = false; return;
+      }
+      var v = queue[n], key = n % 2 ? 'pp' : 'past', answer = v[key], options = [answer];
+      var pool = [v.base, v.past, v.pp];
+      verbs.forEach(function(o){ pool.push(o[key]); });
+      shuffle(pool).forEach(function(w){ if(options.length < 3 && options.indexOf(w) < 0) options.push(w); });
+      $('.q').textContent = key === 'pp' ? 'Après « have », « ' + v.base + ' » devient… ?' : 'Hier, « ' + v.base + ' » devient… ?';
+      $('.msg').textContent = '';
+      shuffle(options).forEach(function(w){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'choice'; b.textContent = w;
+        b.onclick = function(){
+          var ok = w === answer; if(ok) score++;
+          Array.prototype.forEach.call(box.children, function(c){ c.disabled = true; if(c.textContent === answer) c.classList.add('yes'); });
+          if(!ok) b.classList.add('bad');
+          mood(ok ? 'happy' : 'sad'); if(ok) party(25);
+          $('.msg').textContent = ok ? 'Saut réussi !' : 'Raté : c\'était « ' + answer + ' ».';
+          n++; bar.style.width = (n * 100 / queue.length) + '%';
+          next.textContent = 'Continuer'; next.hidden = false;
+        };
+        box.appendChild(b);
+      });
+    };
+    var play = function(){ queue = shuffle(verbs.slice()); n = 0; score = 0; list.hidden = true; start.hidden = true; game.hidden = false; ask(); window.scrollTo(0, 0); };
+    start.hidden = false;
+    start.addEventListener('click', play);
+    next.addEventListener('click', function(){ if(n === queue.length && next.textContent === 'Repartir') play(); else ask(); });
   }
   var first = document.querySelector('[data-autofocus]');
   if(first && window.matchMedia('(min-width:700px)').matches){ first.focus(); }
