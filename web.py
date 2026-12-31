@@ -585,7 +585,7 @@ def create_app() -> Flask:
 
     @app.get("/favicon.svg")
     def favicon() -> Response:
-        return static_response(FAVICON, "image/svg+xml", "fav1")
+        return static_response(FAVICON, "image/svg+xml", "fav3")
 
     @app.get("/manifest.webmanifest")
     def manifest() -> Response:
@@ -596,7 +596,7 @@ def create_app() -> Flask:
         ]
         resp = jsonify(
             id="/", name=APP_NAME, short_name="Coach English", lang="fr", start_url="/", scope="/",
-            display="standalone", background_color="#fbf8f2", theme_color="#1d4ed8", icons=icons,
+            display="standalone", related_applications=[{"platform": "webapp", "url": request.url_root + "manifest.webmanifest"}], background_color="#fbf8f2", theme_color="#1d4ed8", icons=icons,
         )
         resp.mimetype = "application/manifest+json"
         return resp
