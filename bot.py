@@ -101,11 +101,9 @@ TOKEN = os.getenv("BOT_TOKEN", "").strip()
 VOICE_COOLDOWN = 2.0  # secondes entre deux demandes vocales d'un même utilisateur
 VOICE_COMMAND_MAX = 120
 
-
 def esc(value: object) -> str:
     """Échappe un texte pour le mode HTML de Telegram."""
     return html.escape(str(value), quote=False)
-
 
 async def touch_user(tg_user: Any) -> dict[str, Any]:
     """Crée / met à jour le profil de l'utilisateur Telegram."""
@@ -122,11 +120,9 @@ async def touch_user(tg_user: Any) -> dict[str, Any]:
         await db().save()
     return user
 
-
 # ============================================================================
 # Voix
 # ============================================================================
-
 
 async def send_voice(
     message: Message,
@@ -156,16 +152,13 @@ async def send_voice(
         logger.exception("Envoi vocal impossible | texte=%r", text)
         await message.reply_text("⚠️ Impossible d'envoyer la voix pour le moment. Réessaie dans une minute.")
 
-
 # ============================================================================
 # Claviers et messages
 # ============================================================================
 
-
 def site_line() -> str:
     url = site_url()
     return f"\n🌐 Site web : {esc(url)}" if url else ""
-
 
 def contact_line() -> str:
     if not CONTACTS:
@@ -173,10 +166,8 @@ def contact_line() -> str:
     links = " | ".join(f'<a href="{esc(url)}">{esc(label)}</a>' for label, url in CONTACTS)
     return f"📬 Contact : {links}\n"
 
-
 def copyright_line() -> str:
     return f"© {datetime.now(timezone.utc).year} {esc(CREATOR_NAME)}. Tous droits réservés."
-
 
 def help_text() -> str:
     return (
@@ -202,7 +193,6 @@ def help_text() -> str:
         f"{copyright_line()}"
     )
 
-
 def about_text() -> str:
     return (
         f"ℹ️ <b>{esc(APP_NAME)}</b> — version {esc(VERSION)}\n\n"
@@ -216,7 +206,6 @@ def about_text() -> str:
         f"{copyright_line()}"
     )
 
-
 WELCOME_TEXT = (
     "👋 <b>Bienvenue dans Coach English PRO MAX !</b>\n\n"
     "Ton coach bilingue pour maîtriser les verbes irréguliers.\n\n"
@@ -228,7 +217,6 @@ WELCOME_TEXT = (
     "🔊 <b>Voix</b> : écouter la prononciation de chaque verbe\n\n"
     "Choose an option below and let's learn!"
 )
-
 
 def main_keyboard() -> InlineKeyboardMarkup:
     rows = [
@@ -245,17 +233,14 @@ def main_keyboard() -> InlineKeyboardMarkup:
     rows.append([InlineKeyboardButton("❓ Aide / Help", callback_data="help")])
     return InlineKeyboardMarkup(rows)
 
-
 def group_keyboard(prefix: str) -> InlineKeyboardMarkup:
     rows = [[InlineKeyboardButton(name, callback_data=f"{prefix}:{key}")] for key, name in GROUP_NAMES.items()]
     rows.append([InlineKeyboardButton("🎲 Tous les verbes / All verbs", callback_data=f"{prefix}:{ALL_GROUPS}")])
     rows.append([InlineKeyboardButton("🏠 Menu principal", callback_data="home")])
     return InlineKeyboardMarkup(rows)
 
-
 def back_keyboard(destination: str = "home") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Retour", callback_data=destination)]])
-
 
 def hard_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
@@ -265,7 +250,6 @@ def hard_keyboard() -> InlineKeyboardMarkup:
             [InlineKeyboardButton("🏠 Menu principal", callback_data="home")],
         ]
     )
-
 
 def revision_keyboard(group_key: str) -> InlineKeyboardMarkup:
     hard = group_key == HARD_GROUP
@@ -278,7 +262,6 @@ def revision_keyboard(group_key: str) -> InlineKeyboardMarkup:
     rows.append([InlineKeyboardButton("🔙 Retour", callback_data="hard" if hard else "revision")])
     return InlineKeyboardMarkup(rows)
 
-
 def question_keyboard(question_index: int) -> InlineKeyboardMarkup:
     """Le numéro de question est dans le callback : un vieux bouton ne touche pas la question suivante."""
     return InlineKeyboardMarkup(
@@ -289,7 +272,6 @@ def question_keyboard(question_index: int) -> InlineKeyboardMarkup:
         ]
     )
 
-
 def end_exam_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
@@ -299,7 +281,6 @@ def end_exam_keyboard() -> InlineKeyboardMarkup:
         ]
     )
 
-
 def leaderboard_keyboard(weekly: bool) -> InlineKeyboardMarkup:
     switch = (
         InlineKeyboardButton("🏆 Classement général", callback_data="leaderboard:all")
@@ -308,12 +289,10 @@ def leaderboard_keyboard(weekly: bool) -> InlineKeyboardMarkup:
     )
     return InlineKeyboardMarkup([[switch], [InlineKeyboardButton("🏠 Menu principal", callback_data="home")]])
 
-
 async def send(message: Message, text: str, **kwargs: Any) -> Message:
     kwargs.setdefault("parse_mode", ParseMode.HTML)
     kwargs.setdefault("link_preview_options", LinkPreviewOptions(is_disabled=True))
     return await message.reply_text(text, **kwargs)
-
 
 async def safe_edit(query: Any, text: str, **kwargs: Any) -> None:
     kwargs.setdefault("parse_mode", ParseMode.HTML)
@@ -323,7 +302,6 @@ async def safe_edit(query: Any, text: str, **kwargs: Any) -> None:
     except BadRequest as exc:
         if "message is not modified" not in str(exc).lower():
             raise
-
 
 def render_stats(user: dict[str, Any]) -> str:
     s = user_stats(user)
@@ -338,7 +316,6 @@ def render_stats(user: dict[str, Any]) -> str:
         f"📅 Points cette semaine : <b>{s['week_points']}</b>\n"
         f"🧩 Verbes difficiles : <b>{s['weak']}</b>"
     )
-
 
 async def send_leaderboard(message: Message, weekly: bool = False, query: Any = None) -> None:
     """Classement général (jamais remis à zéro) ou de la semaine. `query` : modifie le message au lieu d'en envoyer un."""
@@ -381,11 +358,9 @@ async def send_leaderboard(message: Message, weekly: bool = False, query: Any = 
     else:
         await send(message, text, reply_markup=markup)
 
-
 # ============================================================================
 # Révision
 # ============================================================================
-
 
 async def send_revision(
     message: Message, user_id: int, group_key: str, context: ContextTypes.DEFAULT_TYPE
@@ -411,11 +386,9 @@ async def send_revision(
     context.user_data["last_batch"] = revision_voice_text(batch)
     await send(message, "\n".join(lines), reply_markup=revision_keyboard(group_key))
 
-
 # ============================================================================
 # Examen
 # ============================================================================
-
 
 async def ask_question(message: Message, session: ExamSession) -> None:
     verb = session.current
@@ -436,7 +409,6 @@ async def ask_question(message: Message, session: ExamSession) -> None:
             "Exemple : <code>go - went - gone</code>"
         )
     await send(message, prompt, reply_markup=question_keyboard(session.index))
-
 
 async def finish_exam(message: Message, tg_user: Any, context: ContextTypes.DEFAULT_TYPE) -> None:
     session: ExamSession = context.user_data.pop("exam")
@@ -469,14 +441,12 @@ async def finish_exam(message: Message, tg_user: Any, context: ContextTypes.DEFA
         reply_markup=end_exam_keyboard(),
     )
 
-
 async def advance_exam(message: Message, tg_user: Any, context: ContextTypes.DEFAULT_TYPE) -> None:
     session: ExamSession = context.user_data["exam"]
     if session.finished:
         await finish_exam(message, tg_user, context)
     else:
         await ask_question(message, session)
-
 
 async def start_exam(
     query: Any, user_id: int, group_key: str, context: ContextTypes.DEFAULT_TYPE
@@ -486,37 +456,29 @@ async def start_exam(
         await safe_edit(query, "🎯 Tu n'as aucun verbe difficile pour le moment. Bravo !", reply_markup=back_keyboard())
         return
     context.user_data["exam"] = session
-    await safe_edit(
-        query,
-        "🚀 Entraînement lancé ! Réponds directement dans le chat."
-        if session.practice
-        else "🚀 Examen lancé ! Réponds directement dans le chat.",
-    )
+    if session.practice:
+        await safe_edit(query, "🚀 Entraînement lancé ! Réponds directement dans le chat.")
+    else:
+        await safe_edit(query, "🚀 Examen lancé ! Réponds directement dans le chat.")
     await ask_question(query.message, session)
-
 
 # ============================================================================
 # Commandes
 # ============================================================================
 
-
 async def show_home(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     context.user_data.pop("exam", None)
     await send(update.effective_message, WELCOME_TEXT, reply_markup=main_keyboard())
-
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await touch_user(update.effective_user)
     await show_home(update, context)
 
-
 async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await send(update.effective_message, help_text())
 
-
 async def cmd_about(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await send(update.effective_message, about_text())
-
 
 def link_text(tg_id: int) -> str:
     code = new_link_code(tg_id)
@@ -534,11 +496,9 @@ def link_text(tg_id: int) -> str:
         "et tu retrouves tout sur Telegram et sur le site."
     )
 
-
 async def cmd_lier(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await touch_user(update.effective_user)
     await send(update.effective_message, link_text(update.effective_user.id))
-
 
 def reset_text(tg_id: int) -> str:
     result = new_reset_code(tg_id)
@@ -559,15 +519,12 @@ def reset_text(tg_id: int) -> str:
         "Ne partage ce code avec personne."
     )
 
-
 async def cmd_motdepasse(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await touch_user(update.effective_user)
     await send(update.effective_message, reset_text(update.effective_user.id))
 
-
 async def cmd_monid(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await send(update.effective_message, f"Ton identifiant Telegram : <code>{update.effective_user.id}</code>")
-
 
 async def cmd_reset(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Administrateur : donne un mot de passe temporaire à un compte du site."""
@@ -594,9 +551,7 @@ async def cmd_reset(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "Transmets-le en privé. La personne doit le changer dès sa connexion (page « Mon compte »).",
     )
 
-
 PLAYERS_PER_PAGE = 20
-
 
 async def cmd_joueurs(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Administrateur : résumé des inscrits (Telegram et site) et liste classée par points."""
@@ -640,15 +595,12 @@ async def cmd_joueurs(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     lines.append(f"\nPage {page}/{pages}" + (f" : <code>/joueurs {page + 1}</code> pour la suite" if page < pages else ""))
     await send(message, "\n".join(lines))
 
-
 async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = await touch_user(update.effective_user)
     await send(update.effective_message, render_stats(user))
 
-
 async def cmd_leaderboard(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await send_leaderboard(update.effective_message)
-
 
 async def cmd_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
@@ -664,13 +616,11 @@ async def cmd_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await db().save()
     await send(message, f"✅ Ton nom public est maintenant : <b>{esc(new_name)}</b>")
 
-
 async def cmd_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if context.user_data.pop("exam", None) is None:
         await send(update.effective_message, "Aucun examen en cours.")
         return
     await send(update.effective_message, "✅ Examen annulé. Tes statistiques sont conservées.")
-
 
 async def cmd_voix(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
@@ -684,11 +634,9 @@ async def cmd_voix(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await send(message, f"🎧 {esc(text)}")
     await send_voice(message, context, text)
 
-
 # ============================================================================
 # Réponses texte (examen) et boutons
 # ============================================================================
-
 
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
@@ -721,13 +669,11 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await send(message, f"❌ Pas tout à fait.\n✅ Réponse attendue : <b>{esc(expected)}</b>")
     await advance_exam(message, update.effective_user, context)
 
-
 def _int_arg(args: list[str], position: int) -> int | None:
     try:
         return int(args[position])
     except (IndexError, ValueError):
         return None
-
 
 async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
@@ -824,18 +770,15 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await send(message, f"⏭️ Question passée. 0 point.\n✅ Réponse : <b>{esc(expected)}</b>")
         await advance_exam(message, tg_user, context)
 
-
 async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     logger.error("Erreur non gérée", exc_info=context.error)
     if isinstance(update, Update) and update.effective_message:
         with contextlib.suppress(TelegramError):
             await update.effective_message.reply_text("⚠️ Une erreur est survenue. Réessaie, ou tape /start.")
 
-
 # ============================================================================
 # Démarrage : bot Telegram + site web dans le même processus
 # ============================================================================
-
 
 async def post_init(app: Application) -> None:
     await app.bot.set_my_commands(
@@ -858,7 +801,6 @@ async def post_init(app: Application) -> None:
         web.set_bot_username((await app.bot.get_me()).username or "")
     app.bot_data["web_server"] = web.start_server(asyncio.get_running_loop())
 
-
 async def post_shutdown(app: Application) -> None:
     server = app.bot_data.pop("web_server", None)
     if server is not None:
@@ -867,7 +809,6 @@ async def post_shutdown(app: Application) -> None:
         web.stop_server(server)
     with contextlib.suppress(Exception):
         db().flush()
-
 
 def main() -> None:
     if not TOKEN:
@@ -904,7 +845,6 @@ def main() -> None:
 
     logger.info("%s V%s démarré (%d verbes).", APP_NAME, VERSION, len(VERBS))
     app.run_polling(drop_pending_updates=True, allowed_updates=["message", "callback_query"])
-
 
 if __name__ == "__main__":
     main()
