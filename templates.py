@@ -41,7 +41,7 @@ TEMPLATES["base.html"] = """<!doctype html>
 <div class="install" data-install hidden>
  <p><strong>Installe {{ app_name }}</strong><br>Ouvre le site en un toucher depuis une icône sur ton téléphone.</p>
  <p data-install-help class="muted small" hidden></p>
- <div class="row"><button class="btn small" type="button" data-install-go hidden>Installer</button><button class="linkbtn" type="button" data-install-no>Plus tard</button></div>
+ <div class="row"><button class="btn small" type="button" data-install-go hidden>Installer</button></div>
 </div>
 {% for category, message in get_flashed_messages(with_categories=true) %}<div class="flash {{ category }}" role="status">{{ message }}</div>{% endfor %}
 {% block content %}{% endblock %}
