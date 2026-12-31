@@ -98,12 +98,36 @@ NAV_EN = ["Home", "Practice", "Verbs", "Exam", "Review", "Stats", "Ranking", "He
 
 EXAM_INTRO = "10 questions, note sur 20. Une forme est donnée au hasard, à toi de trouver les trois autres."
 
-EN_MESSAGES = {'Pseudo ou code incorrect, ou code expiré. Tape /motdepasse dans le bot pour en obtenir un nouveau.': 'Wrong username or code, or expired code. Type /motdepasse in the bot to get a new one.', 'Compte introuvable.': 'Account not found.', 'Le mot de passe actuel est incorrect.': 'The current password is wrong.', 'Erreur.': 'Error.', 'Lier mon compte Telegram': 'Link my Telegram account', 'Lier mon compte': 'Link my account', 'Connecte-toi (ou crée un compte) avant de saisir le code reçu dans le bot.': 'Log in (or create an account) before entering the code from the bot.', "Trop d'essais. Réessaie dans quelques minutes.": 'Too many attempts. Try again in a few minutes.', 'Comptes liés. Tes points du site et de Telegram sont maintenant fusionnés.': 'Accounts linked. Your website and Telegram points are now merged.', 'Mot de passe modifié. Tu peux te connecter.': 'Password changed. You can log in.', 'Mot de passe modifié. Les autres appareils connectés à ce compte ont été déconnectés.': 'Password changed. Other devices signed in to this account have been logged out.', 'Mon compte': 'My account', 'Connecte-toi pour modifier ton mot de passe.': 'Log in to change your password.', 'Examen': 'Exam', 'Connecte-toi pour passer un examen noté sur 20 et gagner des points.': 'Log in to take an exam scored out of 20 and earn points.', 'Connecte-toi pour passer un examen.': 'Log in to take an exam.', 'Connecte-toi pour voir ton résultat.': 'Log in to see your result.', 'Examen abandonné. Tes statistiques sont conservées.': 'Exam stopped. Your statistics are kept.', 'Choisis ton examen': 'Choose your exam', '10 questions, note sur 20. Une forme est donnée au hasard, à toi de trouver les trois autres.': '10 questions, scored out of 20. You get one random form and find the other three.', 'Commencer': 'Start', 'Résultat': 'Result', 'Remplis les trois cases.': 'Fill in every box.', 'Révision': 'Practice', 'Choisis un groupe de révision': 'Choose a group to practise', 'Chaque fiche présente 10 verbes à apprendre, avec la prononciation. Aucun compte nécessaire.': 'Each set has 10 verbs to learn, with audio. No account needed.', 'Verbes à revoir': 'Verbs to review', 'Connecte-toi pour réviser tes verbes à revoir.': 'Log in to study your verbs to review.', 'Tous les verbes': 'All verbs', 'Mes statistiques': 'My statistics', 'Connecte-toi pour voir ta progression.': 'Log in to see your progress.', 'Classement': 'Leaderboard', 'À propos': 'About', 'Aide': 'Help', 'Inscription': 'Sign up', 'Connexion': 'Log in', 'Mot de passe oublié': 'Forgot your password', 'Juste.': 'Correct.', 'Pas tout à fait.': 'Not quite.', 'Question passée, 0 point.': 'Question skipped, 0 points.', 'Prétérit': 'Past simple', 'Participe passé': 'Past participle', 'Traduction': 'Translation', 'Base': 'Base form', 'Verbe': 'Verb'}
+EN_MESSAGES = {
+    'Ce pseudo est déjà pris.': 'This username is already taken.',
+    'Pseudo invalide : 3 à 24 caractères (lettres, chiffres, espace, point, tiret ou _).': 'Invalid username: 3 to 24 characters (letters, digits, space, dot, hyphen or _).',
+    'Pseudo modifié. Utilise-le à ta prochaine connexion.': 'Username changed. Use it next time you log in.',
+    'Ce compte du site est déjà lié à Telegram.': 'This website account is already linked to Telegram.',
+    'Code invalide ou expiré. Tape /lier dans le bot pour en obtenir un nouveau.': 'Invalid or expired code. Type /lier in the bot to get a new one.',
+    'Ce profil Telegram est déjà lié à un compte du site.': 'This Telegram profile is already linked to a website account.',
+    'Forme identique (base = past = participe)': 'Same form (base = past = participle)',
+    '1️⃣ Forme identique (base = past = participe)': '1️⃣ Same form (base = past = participle)',
+    'Passé = participe passé': 'Past = past participle',
+    '2️⃣ Passé = participe passé': '2️⃣ Past = past participle',
+    'Participes passés en -EN': 'Past participles in -EN',
+    '3️⃣ Participes passés en -EN': '3️⃣ Past participles in -EN',
+    'Modèle I – A – U': 'I – A – U pattern',
+    '4️⃣ Modèle I – A – U': '4️⃣ I – A – U pattern',
+    'Autres verbes irréguliers': 'Other irregular verbs',
+    '5️⃣ Autres verbes irréguliers': '5️⃣ Other irregular verbs',
+    'Pseudo ou code incorrect, ou code expiré. Tape /motdepasse dans le bot pour en obtenir un nouveau.': 'Wrong username or code, or expired code. Type /motdepasse in the bot to get a new one.', 'Compte introuvable.': 'Account not found.', 'Le mot de passe actuel est incorrect.': 'The current password is wrong.', 'Erreur.': 'Error.', 'Lier mon compte Telegram': 'Link my Telegram account', 'Lier mon compte': 'Link my account', 'Connecte-toi (ou crée un compte) avant de saisir le code reçu dans le bot.': 'Log in (or create an account) before entering the code from the bot.', "Trop d'essais. Réessaie dans quelques minutes.": 'Too many attempts. Try again in a few minutes.', 'Comptes liés. Tes points du site et de Telegram sont maintenant fusionnés.': 'Accounts linked. Your website and Telegram points are now merged.', 'Mot de passe modifié. Tu peux te connecter.': 'Password changed. You can log in.', 'Mot de passe modifié. Les autres appareils connectés à ce compte ont été déconnectés.': 'Password changed. Other devices signed in to this account have been logged out.', 'Mon compte': 'My account', 'Connecte-toi pour modifier ton mot de passe.': 'Log in to change your password.', 'Examen': 'Exam', 'Connecte-toi pour passer un examen noté sur 20 et gagner des points.': 'Log in to take an exam scored out of 20 and earn points.', 'Connecte-toi pour passer un examen.': 'Log in to take an exam.', 'Connecte-toi pour voir ton résultat.': 'Log in to see your result.', 'Examen abandonné. Tes statistiques sont conservées.': 'Exam stopped. Your statistics are kept.', 'Choisis ton examen': 'Choose your exam', '10 questions, note sur 20. Une forme est donnée au hasard, à toi de trouver les trois autres.': '10 questions, scored out of 20. You get one random form and find the other three.', 'Commencer': 'Start', 'Résultat': 'Result', 'Remplis les trois cases.': 'Fill in every box.', 'Révision': 'Practice', 'Choisis un groupe de révision': 'Choose a group to practise', 'Chaque fiche présente 10 verbes à apprendre, avec la prononciation. Aucun compte nécessaire.': 'Each set has 10 verbs to learn, with audio. No account needed.', 'Verbes à revoir': 'Verbs to review', 'Connecte-toi pour réviser tes verbes à revoir.': 'Log in to study your verbs to review.', 'Tous les verbes': 'All verbs', 'Mes statistiques': 'My statistics', 'Connecte-toi pour voir ta progression.': 'Log in to see your progress.', 'Classement': 'Leaderboard', 'À propos': 'About', 'Aide': 'Help', 'Inscription': 'Sign up', 'Connexion': 'Log in', 'Mot de passe oublié': 'Forgot your password', 'Juste.': 'Correct.', 'Pas tout à fait.': 'Not quite.', 'Question passée, 0 point.': 'Question skipped, 0 points.', 'Prétérit': 'Past simple', 'Participe passé': 'Past participle', 'Traduction': 'Translation', 'Base': 'Base form', 'Verbe': 'Verb'}
 
 
 def tr(message: str) -> str:
     """Traduit un message produit en français (services, erreurs) quand le visiteur est en anglais."""
     return EN_MESSAGES.get(message, message) if current_lang() == "en" else message
+
+
+def tr_days(text: str) -> str:
+    if current_lang() == "en":
+        for fr, en in zip(core.DAY_ABBR, ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")):
+            text = text.replace(fr, en)
+    return text
 
 
 def set_bot_username(name: str) -> None:
@@ -240,7 +264,6 @@ class WebExam:
     uid: str
     session: ExamSession
     picked: int = -1  # index de la question dont le sens (base/fr) est déjà tiré
-    ask: str = "base"  # forme donnée à l'élève : base, past, pp ou fr
     feedback: dict[str, str] | None = None
     result: core.ExamOutcome | None = None
     touched: float = field(default_factory=time.monotonic)
@@ -288,7 +311,7 @@ async def svc_register(login: str, name: str, pw_hash: str) -> str | None:
 async def svc_login_lookup(login: str) -> tuple[str, str, str, int] | None:
     store = db()
     key = store.find_login(login)
-    if key is None:
+    if key is None or store.data[key].get("blocked"):
         return None
     record = store.data[key]
     return key, str(record["web"]["pw"]), core.display_name_of(record), int(record["web"].get("v", 0))
@@ -296,7 +319,7 @@ async def svc_login_lookup(login: str) -> tuple[str, str, str, int] | None:
 
 async def svc_profile(uid: str) -> dict[str, Any] | None:
     record = db().data.get(uid)
-    if not isinstance(record, dict):
+    if not isinstance(record, dict) or record.get("blocked"):
         return None
     web = record.get("web") if isinstance(record.get("web"), dict) else {}
     return {"name": core.display_name_of(record), "weak": len(record.get("weak") or {}), "pv": int(web.get("v", 0))}
@@ -335,6 +358,20 @@ async def svc_change_password(uid: str, current: str, new_password: str) -> tupl
         return None, "Le mot de passe actuel est incorrect."
     version = await core.set_web_password(uid, await hash_password(new_password))
     return version, ""
+
+
+async def svc_rename(uid: str, current: str, login: str, name: str) -> str:
+    """Retourne '' si le pseudo a changé, sinon un message d'erreur."""
+    record = db().data.get(uid)
+    web = record.get("web") if isinstance(record, dict) else None
+    if not isinstance(web, dict):
+        return "Compte introuvable."
+    if not await verify_password(current, str(web.get("pw", ""))):
+        return "Le mot de passe actuel est incorrect."
+    if not db().rename_web_user(uid, login, name):
+        return "Ce pseudo est déjà pris."
+    await db().save()
+    return ""
 
 
 def svc_stats(uid: str) -> dict[str, Any] | None:
@@ -384,20 +421,7 @@ def _exam_of(uid: str, token: str | None) -> WebExam | None:
     return exam
 
 
-FORMS = ("base", "past", "pp", "fr")
 FORM_LABELS = {"base": "Base", "past": "Prétérit", "pp": "Participe passé", "fr": "Traduction"}
-
-
-def shown_word(verb: dict[str, Any], ask: str) -> str:
-    if ask == "past":
-        return str(verb["past_all"][0])
-    if ask == "pp":
-        return str(verb["pp_all"][0])
-    return first_fr(verb) if ask == "fr" else str(verb["base"])
-
-
-def full_answer(verb: dict[str, Any]) -> str:
-    return ", ".join([verb["base"], fmt_past(verb), fmt_pp(verb), verb["fr"]])
 
 
 def svc_exam_state(uid: str, token: str | None) -> dict[str, Any] | None:
@@ -409,9 +433,8 @@ def svc_exam_state(uid: str, token: str | None) -> dict[str, Any] | None:
     if sess.finished:
         return {"state": "finished", "result": exam.result, "feedback": exam.feedback_pop()}
     if exam.picked != sess.index:
-        exam.ask = secrets.choice(FORMS)
+        sess.pick_mode()
         exam.picked = sess.index
-    sess.mode = "base"  # core corrige toujours sous la forme [prétérit, participe, traduction]
     verb = sess.current
     return {
         "state": "question",
@@ -419,10 +442,10 @@ def svc_exam_state(uid: str, token: str | None) -> dict[str, Any] | None:
         "number": sess.index + 1,
         "total": sess.total,
         "percent": round(sess.index * 100 / sess.total) if sess.total else 0,
-        "mode": exam.ask,
-        "word": shown_word(verb, exam.ask),
-        "given": FORM_LABELS[exam.ask],
-        "labels": [FORM_LABELS[f] for f in FORMS if f != exam.ask],
+        "mode": sess.mode,
+        "word": core.shown_word(verb, sess.mode),
+        "given": FORM_LABELS[sess.mode],
+        "labels": [FORM_LABELS[f] for f in core.FORMS if f != sess.mode],
         "practice": sess.practice,
         "feedback": exam.feedback_pop(),
     }
@@ -436,22 +459,11 @@ async def svc_answer(uid: str, token: str | None, index: int, parts: list[str]) 
     sess = exam.session
     if sess.finished or index != sess.index or exam.picked != sess.index:
         return "stale"
-    verb = sess.current
-    given = dict(zip([f for f in FORMS if f != exam.ask], parts))
-    # La forme affichée est remplie d'office ; core juge le reste. La base, que core ne demande pas, est vérifiée ici.
-    answers = [
-        given.get("past", str(verb["past_all"][0])),
-        given.get("pp", str(verb["pp_all"][0])),
-        given.get("fr", first_fr(verb)),
-    ]
-    if "base" in given and core.normalize(given["base"].strip()) != core.normalize(verb["base"]):
-        answers = ["", "", ""]
-    sess.mode = "base"
-    correct, _ = await core.submit_answer(uid, sess, answers)
+    correct, expected = await core.submit_answer(uid, sess, parts)
     exam.feedback = (
         {"kind": "good", "text": "Juste."}
         if correct
-        else {"kind": "wrong", "text": "Pas tout à fait.", "expected": full_answer(verb)}
+        else {"kind": "wrong", "text": "Pas tout à fait.", "expected": expected}
     )
     return await _after_step(uid, exam)
 
@@ -463,9 +475,8 @@ async def svc_skip(uid: str, token: str | None, index: int) -> str:
     sess = exam.session
     if sess.finished or index != sess.index or exam.picked != sess.index:
         return "stale"
-    verb = sess.current
-    await core.skip_question(uid, sess)
-    exam.feedback = {"kind": "skip", "text": "Question passée, 0 point.", "expected": full_answer(verb)}
+    expected = await core.skip_question(uid, sess)
+    exam.feedback = {"kind": "skip", "text": "Question passée, 0 point.", "expected": expected}
     return await _after_step(uid, exam)
 
 
@@ -487,13 +498,7 @@ def svc_exam_voice(uid: str, token: str | None, index: int) -> tuple[str, str | 
     exam = _exam_of(uid, token)
     if exam is None or exam.session.finished or exam.picked != exam.session.index or index != exam.session.index:
         return None
-    sess = exam.session
-    sess.mode = "fr" if exam.ask == "fr" else "base"
-    text, voice = core.exam_voice(sess)  # uniquement le mot affiché, jamais la réponse
-    sess.mode = "base"
-    if exam.ask in ("past", "pp"):
-        text = shown_word(sess.current, exam.ask)
-    return text, voice
+    return core.exam_voice(exam.session)  # uniquement le mot affiché, jamais la réponse
 
 
 # ============================================================================
@@ -611,6 +616,7 @@ def create_app() -> Flask:
             "lang": current_lang(),
             "t": t,
             "tr": tr,
+            "tr_days": tr_days,
             "path": request.path,
             "user_name": session.get("name") if current_uid() else None,
             "csrf": csrf_token,
@@ -921,6 +927,27 @@ def create_app() -> Flask:
     def logout() -> Response:
         session.clear()
         return redirect("/")
+
+    @app.post("/compte/pseudo")
+    def rename() -> Response:
+        auth = require_user()
+        if auth is None:
+            return login_wall("Mon compte", "Connecte-toi pour modifier ton mot de passe.")
+        uid = auth[0]
+        name = clean_name(request.form.get("username", ""))
+        if PASSWORD_FAIL.blocked(uid):
+            flash("Trop d'essais. Réessaie dans quelques minutes.", "err")
+        elif len(name) > MAX_NAME_LENGTH or not LOGIN_RE.match(name):
+            flash("Pseudo invalide : 3 à 24 caractères (lettres, chiffres, espace, point, tiret ou _).", "err")
+        else:
+            error = call(svc_rename(uid, request.form.get("current", "")[:MAX_PASSWORD], normalize_login(name), name))
+            if error:
+                PASSWORD_FAIL.hit(uid)
+                flash(error, "err")
+            else:
+                PASSWORD_FAIL.reset(uid)
+                flash("Pseudo modifié. Utilise-le à ta prochaine connexion.", "ok")
+        return redirect("/compte")
 
     # ---- examen ------------------------------------------------------------
     @app.get("/examen")
