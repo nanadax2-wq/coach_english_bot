@@ -8,6 +8,7 @@ werkzeug) n'y touchent jamais directement : elles appellent des fonctions « ser
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import hashlib
 import hmac
@@ -39,7 +40,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.serving import make_server
 
 import core
-from assets import CSS, FAVICON, JS
+from assets import CSS, FAVICON, ICONS, JS, SW
 from core import (
     ALL_GROUPS,
     APP_NAME,
@@ -585,6 +586,32 @@ def create_app() -> Flask:
     @app.get("/favicon.svg")
     def favicon() -> Response:
         return static_response(FAVICON, "image/svg+xml", "fav1")
+
+    @app.get("/manifest.webmanifest")
+    def manifest() -> Response:
+        icons = [
+            {"src": f"/icon-{size}.png", "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
+            for size in (192, 512)
+            for purpose in ("any", "maskable")
+        ]
+        resp = jsonify(
+            id="/", name=APP_NAME, short_name="Coach English", lang="fr", start_url="/", scope="/",
+            display="standalone", background_color="#fbf8f2", theme_color="#1d4ed8", icons=icons,
+        )
+        resp.mimetype = "application/manifest+json"
+        return resp
+
+    @app.get("/icon-<int:size>.png")
+    def icon(size: int) -> Response:
+        if size not in ICONS:
+            abort(404)
+        resp = Response(base64.b64decode(ICONS[size]), mimetype="image/png")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+
+    @app.get("/sw.js")
+    def service_worker() -> Response:
+        return Response(SW, mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
 
     @app.get("/robots.txt")
     def robots() -> Response:
