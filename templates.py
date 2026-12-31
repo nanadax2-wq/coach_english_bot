@@ -14,6 +14,8 @@ TEMPLATES["base.html"] = """<!doctype html>
 <meta name="theme-color" content="#fbf8f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101827" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
 </head>
 <body>
@@ -36,17 +38,25 @@ TEMPLATES["base.html"] = """<!doctype html>
  </div>
 </header>
 <main class="wrap" id="contenu">
+<div class="install" data-install hidden>
+ <p><strong>Installe {{ app_name }}</strong><br>Ouvre le site en un toucher depuis une icône sur ton téléphone.</p>
+ <p data-install-help class="muted small" hidden></p>
+ <div class="row"><button class="btn small" type="button" data-install-go hidden>Installer</button><button class="linkbtn" type="button" data-install-no>Plus tard</button></div>
+</div>
 {% for category, message in get_flashed_messages(with_categories=true) %}<div class="flash {{ category }}" role="status">{{ message }}</div>{% endfor %}
 {% block content %}{% endblock %}
 </main>
 <footer>
  <div class="wrap">
-  <span>© {{ year }} <strong>{{ creator }}</strong>. Tous droits réservés.</span>
-  <a href="/a-propos">À propos</a>
-  <a href="/aide">Aide</a>
-  {% if tg_link %}<a href="{{ tg_link }}" rel="noopener">Bot Telegram</a>{% endif %}
-  {% for label, url in contacts %}<a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ label }}</a>{% endfor %}
-  <span>Version {{ version }}</span>
+  <p class="brand">{{ app_name }}</p>
+  <nav class="tiles" aria-label="Liens du bas de page">
+   <a class="f-about" href="/a-propos"{% if path == '/a-propos' %} aria-current="page"{% endif %}>À propos</a>
+   <a class="f-help" href="/aide"{% if path == '/aide' %} aria-current="page"{% endif %}>Aide</a>
+   <button class="f-install" type="button" data-install-open hidden>Installer</button>
+   {% if tg_link %}<a class="f-bot" href="{{ tg_link }}" rel="noopener">Bot Telegram</a>{% endif %}
+   {% for label, url in contacts %}<a class="f-{{ label|lower }}" href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ label }}</a>{% endfor %}
+  </nav>
+  <p class="legal">© {{ year }} <strong>{{ creator }}</strong>. Tous droits réservés.<br>Version {{ version }}</p>
  </div>
 </footer>
 <script src="/static/app.js?v={{ js_v }}" defer></script>
