@@ -377,7 +377,7 @@ def group_title(group_key: str) -> str:
     if group_key == ALL_GROUPS:
         return "Tous les verbes"
     if group_key == HARD_GROUP:
-        return "Mes verbes difficiles"
+        return "Verbes à revoir"
     return GROUP_PLAIN[group_key]
 
 
@@ -635,6 +635,30 @@ class Storage:
         self._dirty.add(key)
         return key
 
+    def rename_web_user(self, key: str, login: str, display_name: str) -> bool:
+        """Change le pseudo de connexion et le nom affiché. False si le pseudo est pris."""
+        if self.find_login(login) not in (None, key):
+            return False
+        record = self.user(key)
+        record["web"]["login"] = login
+        record["display_name"] = display_name
+        self._rebuild_logins()
+        return True
+
+    def set_blocked(self, key: str, blocked: bool) -> None:
+        self.user(key)["blocked"] = blocked
+
+    async def delete_user(self, key: str) -> None:
+        """Supprime définitivement un profil (mémoire et base)."""
+        if self._save_lock is None:
+            self._save_lock = asyncio.Lock()
+        async with self._save_lock:  # aucune sauvegarde en cours ne doit le recréer
+            await asyncio.to_thread(self.backend.write, [], [key])
+            self.data.pop(key, None)
+            self._dirty.discard(key)
+            self._saved.pop(key, None)
+            self._rebuild_logins()
+
     def learners(self) -> int:
         return sum(1 for r in self.data.values() if isinstance(r, dict) and int(r.get("total_exams", 0) or 0) > 0)
 
@@ -772,7 +796,7 @@ def last_week_winner() -> tuple[str, int] | None:
     target = previous_week()
     best: tuple[tuple[int, int], str, int] | None = None
     for record in list(db().data.values()):
-        if not isinstance(record, dict):
+        if not isinstance(record, dict) or record.get("blocked"):
             continue
         if record.get("week_id") == target:
             points = int(record.get("week_points", 0) or 0)
@@ -803,7 +827,7 @@ def leaderboard_rows(weekly: bool = False) -> list[RankRow]:
     week = current_week()
     rows: list[RankRow] = []
     for key, record in list(db().data.items()):
-        if not isinstance(record, dict):
+        if not isinstance(record, dict) or record.get("blocked"):
             continue
         total = int(record.get("points", 0) or 0)
         if weekly:
@@ -878,8 +902,7 @@ class ExamSession:
     pool: list[dict[str, Any]]
     index: int = 0
     score: int = 0
-    mode: str = "base"  # "base" : on donne le verbe anglais ; "fr" : on donne la traduction
-    seen_fr: set[str] = field(default_factory=set)
+    mode: str = "base"  # forme donnée à l'élève : "base", "past", "pp" ou "fr" (traduction)
     practice: bool = False  # entraînement sur les verbes difficiles : ni points ni record
 
     @property
@@ -895,52 +918,49 @@ class ExamSession:
         return self.index >= self.total
 
     def pick_mode(self) -> str:
-        """Choisit le sens de la question courante (à appeler une fois par question)."""
-        fr_key = normalize(first_fr(self.current))
-        if fr_key in self.seen_fr:
-            self.mode = "base"
-        else:
-            self.mode = random.choice(["base", "fr"])
-            self.seen_fr.add(fr_key)
+        """Tire la forme donnée pour la question courante (à appeler une fois par question)."""
+        self.mode = random.choice(FORMS)
         return self.mode
 
 
-def expected_text(verb: dict[str, Any], mode: str) -> str:
-    if mode == "base":
-        return f"{fmt_past(verb)} — {fmt_pp(verb)} — {verb['fr']}"
-    return f"{verb['base']} — {fmt_past(verb)} — {fmt_pp(verb)}"
+FORMS = ("base", "past", "pp", "fr")  # la réponse attendue : les trois autres, dans cet ordre
+
+
+def shown_word(verb: dict[str, Any], mode: str) -> str:
+    if mode == "past":
+        return verb["past_all"][0]
+    if mode == "pp":
+        return verb["pp_all"][0]
+    return first_fr(verb) if mode == "fr" else verb["base"]
+
+
+def expected_text(verb: dict[str, Any]) -> str:
+    return f"{verb['base']} — {fmt_past(verb)} — {fmt_pp(verb)} — {verb['fr']}"
+
+
+def _form_ok(verb: dict[str, Any], form: str, answer: str) -> bool:
+    if form == "base":
+        return normalize(answer) == normalize(verb["base"])
+    if form == "fr":
+        return matches(answer, [verb["fr"], *verb.get("alt_fr", [])])
+    return matches(answer, verb[form + "_all"])
 
 
 def grade(session: ExamSession, parts: list[str]) -> tuple[bool, str]:
     """Retourne (réponse correcte ?, texte de la réponse attendue)."""
-    verb = session.current
-    if session.mode == "base":
-        ok = (
-            len(parts) == 3
-            and matches(parts[0], verb["past_all"])
-            and matches(parts[1], verb["pp_all"])
-            and matches(parts[2], [verb["fr"], *verb.get("alt_fr", [])])
-        )
-        return ok, expected_text(verb, "base")
-
-    # Mode traduction : plusieurs verbes peuvent partager la même traduction (voler, faire, dire...).
-    asked = normalize(first_fr(verb))
-    candidates = [verb] + [v for v in VERBS if v is not verb and normalize(first_fr(v)) == asked]
-    ok = len(parts) == 3 and any(
-        normalize(parts[0]) == normalize(v["base"])
-        and matches(parts[1], v["past_all"])
-        and matches(parts[2], v["pp_all"])
-        for v in candidates
-    )
-    return ok, "  ou  ".join(expected_text(v, "fr") for v in candidates)
+    verb, mode = session.current, session.mode
+    asked = [form for form in FORMS if form != mode]
+    # Plusieurs verbes peuvent afficher le même mot (voler, faire, dire...) : chacun est accepté.
+    word = normalize(shown_word(verb, mode))
+    candidates = [verb] + [v for v in VERBS if v is not verb and normalize(shown_word(v, mode)) == word]
+    ok = len(parts) == 3 and any(all(_form_ok(v, f, p) for f, p in zip(asked, parts)) for v in candidates)
+    return ok, "  ou  ".join(expected_text(v) for v in candidates)
 
 
 def exam_voice(session: ExamSession) -> tuple[str, str | None]:
     """(texte, voix) à lire pour la question courante : uniquement le mot affiché, jamais la réponse."""
-    verb = session.current
-    if session.mode == "base":
-        return verb["base"], None
-    return first_fr(verb), TTS_VOICE_FR
+    voice = TTS_VOICE_FR if session.mode == "fr" else None
+    return shown_word(session.current, session.mode), voice
 
 
 async def start_session(user_key: str | int, group_key: str) -> ExamSession | None:
