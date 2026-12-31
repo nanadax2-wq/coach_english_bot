@@ -82,6 +82,30 @@ NAV = [
 ]
 
 
+def current_lang() -> str:
+    lang = request.cookies.get("lang")
+    if lang in ("fr", "en"):
+        return lang
+    return request.accept_languages.best_match(["fr", "en"]) or "fr"
+
+
+def t(fr: str, en: str) -> str:
+    return en if current_lang() == "en" else fr
+
+
+NAV_EN = ["Home", "Practice", "Verbs", "Exam", "Review", "Stats", "Ranking", "Help"]
+
+
+EXAM_INTRO = "10 questions, note sur 20. Une forme est donnée au hasard, à toi de trouver les trois autres."
+
+EN_MESSAGES = {'Pseudo ou code incorrect, ou code expiré. Tape /motdepasse dans le bot pour en obtenir un nouveau.': 'Wrong username or code, or expired code. Type /motdepasse in the bot to get a new one.', 'Compte introuvable.': 'Account not found.', 'Le mot de passe actuel est incorrect.': 'The current password is wrong.', 'Erreur.': 'Error.', 'Lier mon compte Telegram': 'Link my Telegram account', 'Lier mon compte': 'Link my account', 'Connecte-toi (ou crée un compte) avant de saisir le code reçu dans le bot.': 'Log in (or create an account) before entering the code from the bot.', "Trop d'essais. Réessaie dans quelques minutes.": 'Too many attempts. Try again in a few minutes.', 'Comptes liés. Tes points du site et de Telegram sont maintenant fusionnés.': 'Accounts linked. Your website and Telegram points are now merged.', 'Mot de passe modifié. Tu peux te connecter.': 'Password changed. You can log in.', 'Mot de passe modifié. Les autres appareils connectés à ce compte ont été déconnectés.': 'Password changed. Other devices signed in to this account have been logged out.', 'Mon compte': 'My account', 'Connecte-toi pour modifier ton mot de passe.': 'Log in to change your password.', 'Examen': 'Exam', 'Connecte-toi pour passer un examen noté sur 20 et gagner des points.': 'Log in to take an exam scored out of 20 and earn points.', 'Connecte-toi pour passer un examen.': 'Log in to take an exam.', 'Connecte-toi pour voir ton résultat.': 'Log in to see your result.', 'Examen abandonné. Tes statistiques sont conservées.': 'Exam stopped. Your statistics are kept.', 'Choisis ton examen': 'Choose your exam', '10 questions, note sur 20. Une forme est donnée au hasard, à toi de trouver les trois autres.': '10 questions, scored out of 20. You get one random form and find the other three.', 'Commencer': 'Start', 'Résultat': 'Result', 'Remplis les trois cases.': 'Fill in every box.', 'Révision': 'Practice', 'Choisis un groupe de révision': 'Choose a group to practise', 'Chaque fiche présente 10 verbes à apprendre, avec la prononciation. Aucun compte nécessaire.': 'Each set has 10 verbs to learn, with audio. No account needed.', 'Verbes à revoir': 'Verbs to review', 'Connecte-toi pour réviser tes verbes à revoir.': 'Log in to study your verbs to review.', 'Tous les verbes': 'All verbs', 'Mes statistiques': 'My statistics', 'Connecte-toi pour voir ta progression.': 'Log in to see your progress.', 'Classement': 'Leaderboard', 'À propos': 'About', 'Aide': 'Help', 'Inscription': 'Sign up', 'Connexion': 'Log in', 'Mot de passe oublié': 'Forgot your password', 'Juste.': 'Correct.', 'Pas tout à fait.': 'Not quite.', 'Question passée, 0 point.': 'Question skipped, 0 points.', 'Prétérit': 'Past simple', 'Participe passé': 'Past participle', 'Traduction': 'Translation', 'Base': 'Base form', 'Verbe': 'Verb'}
+
+
+def tr(message: str) -> str:
+    """Traduit un message produit en français (services, erreurs) quand le visiteur est en anglais."""
+    return EN_MESSAGES.get(message, message) if current_lang() == "en" else message
+
+
 def set_bot_username(name: str) -> None:
     global BOT_USERNAME
     BOT_USERNAME = name.lstrip("@")
@@ -216,6 +240,7 @@ class WebExam:
     uid: str
     session: ExamSession
     picked: int = -1  # index de la question dont le sens (base/fr) est déjà tiré
+    ask: str = "base"  # forme donnée à l'élève : base, past, pp ou fr
     feedback: dict[str, str] | None = None
     result: core.ExamOutcome | None = None
     touched: float = field(default_factory=time.monotonic)
@@ -359,8 +384,24 @@ def _exam_of(uid: str, token: str | None) -> WebExam | None:
     return exam
 
 
+FORMS = ("base", "past", "pp", "fr")
+FORM_LABELS = {"base": "Base", "past": "Prétérit", "pp": "Participe passé", "fr": "Traduction"}
+
+
+def shown_word(verb: dict[str, Any], ask: str) -> str:
+    if ask == "past":
+        return str(verb["past_all"][0])
+    if ask == "pp":
+        return str(verb["pp_all"][0])
+    return first_fr(verb) if ask == "fr" else str(verb["base"])
+
+
+def full_answer(verb: dict[str, Any]) -> str:
+    return ", ".join([verb["base"], fmt_past(verb), fmt_pp(verb), verb["fr"]])
+
+
 def svc_exam_state(uid: str, token: str | None) -> dict[str, Any] | None:
-    """Instantané de la question courante (tire le sens de la question une seule fois)."""
+    """Instantané de la question courante (tire la forme donnée une seule fois)."""
     exam = _exam_of(uid, token)
     if exam is None:
         return None
@@ -368,22 +409,20 @@ def svc_exam_state(uid: str, token: str | None) -> dict[str, Any] | None:
     if sess.finished:
         return {"state": "finished", "result": exam.result, "feedback": exam.feedback_pop()}
     if exam.picked != sess.index:
-        sess.pick_mode()
+        exam.ask = secrets.choice(FORMS)
         exam.picked = sess.index
+    sess.mode = "base"  # core corrige toujours sous la forme [prétérit, participe, traduction]
     verb = sess.current
-    if sess.mode == "base":
-        word, labels = verb["base"], ["Prétérit", "Participe passé", "Traduction"]
-    else:
-        word, labels = first_fr(verb), ["Verbe", "Prétérit", "Participe passé"]
     return {
         "state": "question",
         "index": sess.index,
         "number": sess.index + 1,
         "total": sess.total,
         "percent": round(sess.index * 100 / sess.total) if sess.total else 0,
-        "mode": sess.mode,
-        "word": word,
-        "labels": labels,
+        "mode": exam.ask,
+        "word": shown_word(verb, exam.ask),
+        "given": FORM_LABELS[exam.ask],
+        "labels": [FORM_LABELS[f] for f in FORMS if f != exam.ask],
         "practice": sess.practice,
         "feedback": exam.feedback_pop(),
     }
@@ -397,11 +436,22 @@ async def svc_answer(uid: str, token: str | None, index: int, parts: list[str]) 
     sess = exam.session
     if sess.finished or index != sess.index or exam.picked != sess.index:
         return "stale"
-    correct, expected = await core.submit_answer(uid, sess, parts)
+    verb = sess.current
+    given = dict(zip([f for f in FORMS if f != exam.ask], parts))
+    # La forme affichée est remplie d'office ; core juge le reste. La base, que core ne demande pas, est vérifiée ici.
+    answers = [
+        given.get("past", str(verb["past_all"][0])),
+        given.get("pp", str(verb["pp_all"][0])),
+        given.get("fr", first_fr(verb)),
+    ]
+    if "base" in given and core.normalize(given["base"].strip()) != core.normalize(verb["base"]):
+        answers = ["", "", ""]
+    sess.mode = "base"
+    correct, _ = await core.submit_answer(uid, sess, answers)
     exam.feedback = (
         {"kind": "good", "text": "Juste."}
         if correct
-        else {"kind": "wrong", "text": "Pas tout à fait.", "expected": expected}
+        else {"kind": "wrong", "text": "Pas tout à fait.", "expected": full_answer(verb)}
     )
     return await _after_step(uid, exam)
 
@@ -413,8 +463,9 @@ async def svc_skip(uid: str, token: str | None, index: int) -> str:
     sess = exam.session
     if sess.finished or index != sess.index or exam.picked != sess.index:
         return "stale"
-    expected = await core.skip_question(uid, sess)
-    exam.feedback = {"kind": "skip", "text": "Question passée, 0 point.", "expected": expected}
+    verb = sess.current
+    await core.skip_question(uid, sess)
+    exam.feedback = {"kind": "skip", "text": "Question passée, 0 point.", "expected": full_answer(verb)}
     return await _after_step(uid, exam)
 
 
@@ -436,7 +487,13 @@ def svc_exam_voice(uid: str, token: str | None, index: int) -> tuple[str, str | 
     exam = _exam_of(uid, token)
     if exam is None or exam.session.finished or exam.picked != exam.session.index or index != exam.session.index:
         return None
-    return core.exam_voice(exam.session)  # uniquement le mot affiché, jamais la réponse
+    sess = exam.session
+    sess.mode = "fr" if exam.ask == "fr" else "base"
+    text, voice = core.exam_voice(sess)  # uniquement le mot affiché, jamais la réponse
+    sess.mode = "base"
+    if exam.ask in ("past", "pp"):
+        text = shown_word(sess.current, exam.ask)
+    return text, voice
 
 
 # ============================================================================
@@ -550,7 +607,10 @@ def create_app() -> Flask:
             "version": VERSION,
             "creator": CREATOR_NAME,
             "verb_count": len(VERBS),
-            "nav": NAV,
+            "nav": [(h, t(label, NAV_EN[i])) for i, (h, label) in enumerate(NAV)],
+            "lang": current_lang(),
+            "t": t,
+            "tr": tr,
             "path": request.path,
             "user_name": session.get("name") if current_uid() else None,
             "csrf": csrf_token,
@@ -617,6 +677,14 @@ def create_app() -> Flask:
     def robots() -> Response:
         return Response("User-agent: *\nDisallow: /voix/\nDisallow: /examen\nAllow: /\n", mimetype="text/plain")
 
+    @app.get("/langue/<code>")
+    def set_language(code: str) -> Response:
+        if code not in ("fr", "en"):
+            abort(404)
+        resp = redirect(safe_next(request.args.get("next")))
+        resp.set_cookie("lang", code, max_age=365 * 24 * 3600, samesite="Lax", secure=secure, httponly=True)
+        return resp
+
     @app.get("/healthz")
     def healthz() -> Response:
         return jsonify(status="ok", version=VERSION)
@@ -667,11 +735,11 @@ def create_app() -> Flask:
         if key == HARD_GROUP or current_uid():
             auth = require_user()
             if key == HARD_GROUP and auth is None:
-                return login_wall("Verbes à revoir", "Connecte-toi pour réviser tes verbes à revoir.")
+                return login_wall("Verbes à revoir", t("Connecte-toi pour réviser tes verbes à revoir.", "Log in to study your verbs to review."))
             uid = auth[0] if auth else None
         batch = call(svc_revision(uid, key))
         if batch is None:
-            flash("Tu n'as aucun verbe à revoir pour le moment. Bravo !", "info")
+            flash(t("Tu n'as aucun verbe à revoir pour le moment. Bravo !", "No verbs to review right now. Well done!"), "info")
             return redirect("/difficiles")
         return render_template(
             "revision.html", title=core.group_title(key), group=key, group_name=core.group_title(key),
@@ -694,7 +762,7 @@ def create_app() -> Flask:
     def stats() -> Response | str:
         auth = require_user()
         if auth is None:
-            return login_wall("Mes statistiques", "Connecte-toi pour voir ta progression.")
+            return login_wall("Mes statistiques", t("Connecte-toi pour voir ta progression.", "Log in to see your progress."))
         data = on_loop(svc_stats, auth[0])
         return render_template("stats.html", title="Mes statistiques", s=data, days=data["days_text"])
 
@@ -718,15 +786,15 @@ def create_app() -> Flask:
             ip = client_ip()
             error = None
             if request.form.get("website"):  # champ piège pour les robots
-                error = "Inscription refusée."
+                error = t("Inscription refusée.", "Sign-up refused.")
             elif REGISTER_IP.blocked(ip):
-                error = "Trop d'inscriptions depuis cette connexion. Réessaie plus tard."
+                error = t("Trop d'inscriptions depuis cette connexion. Réessaie plus tard.", "Too many sign-ups from this connection. Try again later.")
             elif len(username) > MAX_NAME_LENGTH or not LOGIN_RE.match(username):
-                error = "Pseudo invalide : 3 à 24 caractères (lettres, chiffres, espace, point, tiret ou _)."
+                error = t("Pseudo invalide : 3 à 24 caractères (lettres, chiffres, espace, point, tiret ou _).", "Invalid username: 3 to 24 characters (letters, digits, space, dot, hyphen or _).")
             elif not (MIN_PASSWORD <= len(password) <= MAX_PASSWORD):
-                error = f"Le mot de passe doit contenir entre {MIN_PASSWORD} et {MAX_PASSWORD} caractères."
+                error = t(f"Le mot de passe doit contenir entre {MIN_PASSWORD} et {MAX_PASSWORD} caractères.", f"The password must be {MIN_PASSWORD} to {MAX_PASSWORD} characters long.")
             elif password != request.form.get("password2", ""):
-                error = "Les deux mots de passe ne correspondent pas."
+                error = t("Les deux mots de passe ne correspondent pas.", "The two passwords do not match.")
             if error is None:
                 REGISTER_IP.hit(ip)
                 login = normalize_login(username)
@@ -734,16 +802,16 @@ def create_app() -> Flask:
                     pw_hash = call(hash_password(password))
                     uid = call(svc_register(login, username, pw_hash))
                 except RuntimeError:
-                    uid, error = None, "Les inscriptions sont momentanément fermées."
+                    uid, error = None, t("Les inscriptions sont momentanément fermées.", "Sign-ups are temporarily closed.")
                 else:
                     if uid is None:
-                        error = "Ce pseudo est déjà pris."
+                        error = t("Ce pseudo est déjà pris.", "This username is already taken.")
                 if uid:
                     session.clear()
                     session.permanent = True
                     session["uid"], session["name"], session["csrf"] = uid, username, secrets.token_urlsafe(24)
                     session["pv"] = 0
-                    flash("Bienvenue ! Ton compte est créé.", "ok")
+                    flash(t("Bienvenue ! Ton compte est créé.", "Welcome! Your account is ready."), "ok")
                     return redirect("/")
             flash(error or "Erreur.", "err")
         return render_template("register.html", title="Inscription", username=username)
@@ -757,7 +825,7 @@ def create_app() -> Flask:
             password = request.form.get("password", "")[:MAX_PASSWORD]
             ip, name_key = client_ip(), normalize_login(username)
             if LOGIN_FAIL_IP.blocked(ip) or LOGIN_FAIL_NAME.blocked(name_key):
-                flash("Trop de tentatives. Réessaie dans quelques minutes.", "err")
+                flash(t("Trop de tentatives. Réessaie dans quelques minutes.", "Too many attempts. Try again in a few minutes."), "err")
                 return Response(render_template("login.html", title="Connexion", next=nxt, username=username), 429)
             found = call(svc_login_lookup(name_key))
             ok = call(verify_password(password, found[1] if found else None))
@@ -770,7 +838,7 @@ def create_app() -> Flask:
                 return redirect(nxt)
             LOGIN_FAIL_IP.hit(ip)
             LOGIN_FAIL_NAME.hit(name_key)
-            flash("Pseudo ou mot de passe incorrect.", "err")
+            flash(t("Pseudo ou mot de passe incorrect.", "Wrong username or password."), "err")
         return render_template("login.html", title="Connexion", next=nxt, username=username)
 
     @app.route("/lier", methods=["GET", "POST"])
@@ -800,9 +868,9 @@ def create_app() -> Flask:
 
     def _check_new_password(password: str, confirm: str) -> str | None:
         if not (MIN_PASSWORD <= len(password) <= MAX_PASSWORD):
-            return f"Le mot de passe doit contenir entre {MIN_PASSWORD} et {MAX_PASSWORD} caractères."
+            return t(f"Le mot de passe doit contenir entre {MIN_PASSWORD} et {MAX_PASSWORD} caractères.", f"The password must be {MIN_PASSWORD} to {MAX_PASSWORD} characters long.")
         if password != confirm:
-            return "Les deux mots de passe ne correspondent pas."
+            return t("Les deux mots de passe ne correspondent pas.", "The two passwords do not match.")
         return None
 
     @app.route("/mot-de-passe", methods=["GET", "POST"])
@@ -862,7 +930,7 @@ def create_app() -> Flask:
             return login_wall("Examen", "Connecte-toi pour passer un examen noté sur 20 et gagner des points.")
         return render_template(
             "groups.html", title="Examen", heading="Choisis ton examen",
-            intro="10 questions mélangées, note sur 20. Le sens (verbe → traduction ou traduction → verbe) varie.",
+            intro=EXAM_INTRO,
             groups=list(GROUP_NAMES.items()), counts=group_counts(), total=len(VERBS),
             action="/examen/demarrer", action_post=True, cta="Commencer",
         )
@@ -880,7 +948,7 @@ def create_app() -> Flask:
             on_loop(svc_abandon, auth[0], old)
         token = call(svc_start_exam(auth[0], group))
         if token is None:
-            flash("Tu n'as aucun verbe à revoir pour le moment. Bravo !", "info")
+            flash(t("Tu n'as aucun verbe à revoir pour le moment. Bravo !", "No verbs to review right now. Well done!"), "info")
             return redirect("/difficiles")
         session["exam"] = token
         return redirect("/examen/question")
