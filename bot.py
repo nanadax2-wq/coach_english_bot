@@ -38,10 +38,12 @@ from telegram.error import BadRequest, TelegramError
 from telegram.ext import (
     Application,
     ApplicationBuilder,
+    ApplicationHandlerStop,
     CallbackQueryHandler,
     CommandHandler,
     ContextTypes,
     MessageHandler,
+    TypeHandler,
     filters,
 )
 
@@ -184,8 +186,9 @@ def help_text() -> str:
         "/about — à propos et créateur\n"
         "/help — cette aide\n\n"
         "<b>Format des réponses en examen</b>\n"
-        "Si le bot affiche <b>GO</b> : <code>went - gone - aller</code>\n"
-        "Si le bot affiche <b>ALLER</b> : <code>go - went - gone</code>\n\n"
+        "Le bot donne une forme (base, past, past participle ou traduction) : envoie les trois autres, "
+        "dans l'ordre base - past - participe - traduction.\n"
+        "Exemple, si le bot affiche le past <b>WENT</b> : <code>go - gone - aller</code>\n\n"
         "Envoie 1, 2, 3, 4 ou 5 pour ouvrir directement une fiche de révision.\n"
         "Pendant un examen : 🔊 pour écouter, ⏭️ pour passer une question.\n\n"
         f"👨‍💻 Créé par <b>{esc(CREATOR_NAME)}</b>{site_line()}\n"
@@ -390,24 +393,22 @@ async def send_revision(
 # Examen
 # ============================================================================
 
+QUESTION_FORMS = {
+    "base": ("Verbe", "Base"),
+    "past": ("Prétérit (past)", "Past"),
+    "pp": ("Participe passé", "Past participle"),
+    "fr": ("Traduction", "Traduction"),
+}
+
 async def ask_question(message: Message, session: ExamSession) -> None:
-    verb = session.current
     mode = session.pick_mode()
-    number = session.index + 1
-    if mode == "base":
-        prompt = (
-            f"📝 <b>Question {number}/{session.total}</b>\n\n"
-            f"Verbe : <b>{esc(verb['base'].upper())}</b>\n\n"
-            "Donne : <b>Past — Past participle — Traduction</b>\n"
-            "Exemple : <code>went - gone - aller</code>"
-        )
-    else:
-        prompt = (
-            f"📝 <b>Question {number}/{session.total}</b>\n\n"
-            f"Traduction : <b>{esc(first_fr(verb).upper())}</b>\n\n"
-            "Donne : <b>Base — Past — Past participle</b>\n"
-            "Exemple : <code>go - went - gone</code>"
-        )
+    wanted = " — ".join(QUESTION_FORMS[f][1] for f in core.FORMS if f != mode)
+    prompt = (
+        f"📝 <b>Question {session.index + 1}/{session.total}</b>\n\n"
+        f"{QUESTION_FORMS[mode][0]} : <b>{esc(core.shown_word(session.current, mode).upper())}</b>\n\n"
+        f"Donne : <b>{wanted}</b>\n"
+        "Sépare les trois réponses par des tirets."
+    )
     await send(message, prompt, reply_markup=question_keyboard(session.index))
 
 async def finish_exam(message: Message, tg_user: Any, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -587,13 +588,86 @@ async def cmd_joueurs(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     start = (page - 1) * PLAYERS_PER_PAGE
     for idx, (key, rec) in enumerate(chunk, start=start + 1):
         lines.append(
-            f"{idx}. <b>{esc(core.display_name_of(rec))}</b> ({source(key, rec)}) : "
-            f"{int(rec.get('points', 0) or 0)} pts, {int(rec.get('total_exams', 0) or 0)} examen(s)"
+            f"{idx}. {'🚫 ' if rec.get('blocked') else ''}<b>{esc(core.display_name_of(rec))}</b> ({source(key, rec)}) : "
+            f"{int(rec.get('points', 0) or 0)} pts, {int(rec.get('total_exams', 0) or 0)} examen(s) — <code>{esc(key)}</code>"
         )
     if not chunk:
         lines.append("Aucun joueur pour l'instant.")
     lines.append(f"\nPage {page}/{pages}" + (f" : <code>/joueurs {page + 1}</code> pour la suite" if page < pages else ""))
     await send(message, "\n".join(lines))
+
+# ---- administration : bloquer / débloquer / supprimer -----------------------
+
+async def admin_target(update: Update, context: ContextTypes.DEFAULT_TYPE, command: str) -> str | None:
+    """Clé du compte visé (identifiant de /joueurs ou pseudo du site), après contrôle des droits."""
+    message = update.effective_message
+    if str(update.effective_user.id) not in ADMIN_IDS:
+        await send(message, "Commande réservée à l'administrateur.")
+        return None
+    import web
+
+    wanted = " ".join(context.args)
+    if not wanted:
+        await send(message, f"Utilisation : <code>/{command} identifiant</code> (voir /joueurs) ou pseudo du site.")
+        return None
+    key = wanted if wanted in db().data else db().find_login(web.normalize_login(wanted))
+    if key is None:
+        await send(message, "Compte introuvable. Regarde les identifiants avec /joueurs.")
+        return None
+    if key in ADMIN_IDS:
+        await send(message, "Impossible sur un compte administrateur.")
+        return None
+    return key
+
+async def change_block(update: Update, context: ContextTypes.DEFAULT_TYPE, blocked: bool) -> None:
+    key = await admin_target(update, context, "bloquer" if blocked else "debloquer")
+    if key is None:
+        return
+    db().set_blocked(key, blocked)
+    await db().save()
+    if blocked and key.isdigit():
+        context.application.user_data.get(int(key), {}).pop("exam", None)
+    logger.info("Compte %s %s par l'administrateur %s", key, "bloqué" if blocked else "débloqué", update.effective_user.id)
+    name = esc(core.display_name_of(db().data[key]))
+    await send(update.effective_message, f"{'🚫 Bloqué' if blocked else '✅ Débloqué'} : <b>{name}</b>")
+
+async def cmd_bloquer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await change_block(update, context, True)
+
+async def cmd_debloquer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await change_block(update, context, False)
+
+async def cmd_supprimer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    key = await admin_target(update, context, "supprimer")
+    if key is None:
+        return
+    name = esc(core.display_name_of(db().data[key]))
+    await send(
+        update.effective_message,
+        f"⚠️ Supprimer définitivement <b>{name}</b> (<code>{esc(key)}</code>) ?\n"
+        "Points, statistiques et accès au site seront effacés. C'est irréversible.",
+        reply_markup=InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("🗑️ Oui, supprimer", callback_data=f"del:{key}")],
+                [InlineKeyboardButton("Annuler", callback_data="del:")],
+            ]
+        ),
+    )
+
+async def refuse_blocked(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Passe avant tous les autres : un compte bloqué ne peut plus rien faire dans le bot."""
+    user = update.effective_user
+    if user is None:
+        return
+    record = db().data.get(str(user.id))
+    if not record or not record.get("blocked"):
+        return
+    with contextlib.suppress(TelegramError):
+        if update.callback_query:
+            await update.callback_query.answer("🚫 Ton compte est bloqué.", show_alert=True)
+        elif update.effective_message and update.effective_chat.type == "private":
+            await update.effective_message.reply_text("🚫 Ton compte est bloqué. Contacte l'administrateur.")
+    raise ApplicationHandlerStop
 
 async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = await touch_user(update.effective_user)
@@ -657,8 +731,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if len(parts) != 3:
         await send(
             message,
-            "⚠️ Il faut donner exactement 3 éléments séparés par des tirets.\n"
-            "Exemple : <code>went - gone - aller</code>",
+            "⚠️ Il faut donner exactement 3 éléments séparés par des tirets, dans l'ordre demandé.",
         )
         return
 
@@ -687,7 +760,20 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     action, *args = (query.data or "").split(":")
     session: ExamSession | None = context.user_data.get("exam")
 
-    if action == "home":
+    if action == "del":
+        if str(tg_user.id) not in ADMIN_IDS:
+            return
+        key = args[0] if args else ""
+        if key not in db().data or key in ADMIN_IDS:
+            await safe_edit(query, "Suppression annulée." if not key else "Compte introuvable.")
+            return
+        await db().delete_user(key)
+        if key.isdigit():
+            context.application.user_data.get(int(key), {}).pop("exam", None)
+        logger.info("Compte %s supprimé par l'administrateur %s", key, tg_user.id)
+        await safe_edit(query, "🗑️ Compte supprimé.")
+
+    elif action == "home":
         context.user_data.pop("exam", None)
         await safe_edit(query, WELCOME_TEXT, reply_markup=main_keyboard())
 
@@ -826,6 +912,10 @@ def main() -> None:
         .post_shutdown(post_shutdown)
         .build()
     )
+    app.add_handler(TypeHandler(Update, refuse_blocked), group=-1)
+    app.add_handler(CommandHandler("bloquer", cmd_bloquer))
+    app.add_handler(CommandHandler("debloquer", cmd_debloquer))
+    app.add_handler(CommandHandler("supprimer", cmd_supprimer))
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("help", cmd_help))
     app.add_handler(CommandHandler("about", cmd_about))
