@@ -327,6 +327,16 @@ footer .f-telegram{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2F
 .logo::before{content:"";display:inline-block;width:58px;height:58px;margin-right:10px;vertical-align:middle;background:url(/favicon.svg?v=3) center/contain no-repeat}
 @media (max-width:520px){header :has(>.logo){flex-wrap:wrap}.logo{flex:1 0 100%}.logo~.account,.logo~a{margin-left:auto}}
 .lang{margin-left:auto;font-size:.85rem;font-weight:600;border:1px solid var(--rule2);border-radius:999px;padding:6px 12px}
+/* petits écrans : les 3 formes sur une ligne, le français dessous, le bouton à droite : aucun mot coupé */
+@media (max-width:480px){
+ .scroll table.verbs,.scroll table.verbs thead,.scroll table.verbs tbody{display:block}
+ .scroll table.verbs tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 46px;border-bottom:1px solid var(--rule)}
+ .scroll table.verbs tr:last-child{border-bottom:0}
+ .scroll table.verbs th,.scroll table.verbs td{border:0;padding:6px 5px;overflow-wrap:normal;word-break:keep-all}
+ .scroll table.verbs td.fr,.scroll table.verbs th:nth-child(4){grid-column:1/4;grid-row:2;padding-top:0}
+ .scroll table.verbs th:nth-child(5),.scroll table.verbs td:nth-child(5){grid-column:4;grid-row:1/span 2;align-self:center}
+}
+@media (max-width:360px){.scroll table.verbs th,.scroll table.verbs td{font-size:.8rem;padding-left:3px;padding-right:3px}}
 .offline-table{overflow-x:auto;margin:0 0 18px;font-size:.88rem}.offline-table td,.offline-table th{padding:8px 6px;overflow-wrap:normal;word-break:normal}.offline-table .btn.small{display:flex;min-height:30px;padding:0 .5rem;margin-top:4px}
 .offline-table table.verbs th,.offline-table table.verbs td{word-break:keep-all;overflow-wrap:normal}.offline-table table.verbs td:not(.fr){white-space:nowrap}
 """
