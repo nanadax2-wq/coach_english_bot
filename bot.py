@@ -654,6 +654,24 @@ async def cmd_supprimer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         ),
     )
 
+async def cmd_remisezero(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Administrateur : remet les points du classement général à zéro, après confirmation."""
+    message = update.effective_message
+    if str(update.effective_user.id) not in ADMIN_IDS:
+        await send(message, "Commande réservée à l'administrateur.")
+        return
+    await send(
+        message,
+        "⚠️ Remettre à zéro les <b>points du classement général</b> de tous les joueurs ?\n"
+        "Les records, les statistiques d'examen et le classement de la semaine sont conservés. C'est irréversible.",
+        reply_markup=InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("♻️ Oui, remettre à zéro", callback_data="zero:oui")],
+                [InlineKeyboardButton("Annuler", callback_data="zero")],
+            ]
+        ),
+    )
+
 async def refuse_blocked(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Passe avant tous les autres : un compte bloqué ne peut plus rien faire dans le bot."""
     user = update.effective_user
@@ -760,7 +778,20 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     action, *args = (query.data or "").split(":")
     session: ExamSession | None = context.user_data.get("exam")
 
-    if action == "del":
+    if action == "zero":
+        if str(tg_user.id) not in ADMIN_IDS:
+            return
+        if args != ["oui"]:
+            await safe_edit(query, "Remise à zéro annulée.")
+            return
+        for key, record in list(db().data.items()):
+            if isinstance(record, dict) and record.get("points"):
+                db().user(key)["points"] = 0
+        await db().save()
+        logger.info("Classement général remis à zéro par l'administrateur %s", tg_user.id)
+        await safe_edit(query, "♻️ Classement général remis à zéro.")
+
+    elif action == "del":
         if str(tg_user.id) not in ADMIN_IDS:
             return
         key = args[0] if args else ""
@@ -913,6 +944,7 @@ def main() -> None:
         .build()
     )
     app.add_handler(TypeHandler(Update, refuse_blocked), group=-1)
+    app.add_handler(CommandHandler("remisezero", cmd_remisezero))
     app.add_handler(CommandHandler("bloquer", cmd_bloquer))
     app.add_handler(CommandHandler("debloquer", cmd_debloquer))
     app.add_handler(CommandHandler("supprimer", cmd_supprimer))

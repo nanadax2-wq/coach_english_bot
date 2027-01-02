@@ -109,7 +109,7 @@ TEMPLATES["verbs.html"] = """{% extends "base.html" %}
  <div class="cols">
   <div class="field"><label for="q">{{ t('Rechercher', 'Search') }}</label><input id="q" type="search" name="q" value="{{ q }}" maxlength="40" placeholder="go, aller, went"></div>
   <div class="field"><label for="g">{{ t('Groupe', 'Group') }}</label>
-   <select id="g" name="g"><option value="">{{ t('Tous', 'All') }}</option>{% for key, name in groups %}<option value="{{ key }}"{% if g == key %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+   <select id="g" name="g"><option value="">{{ t('Tous', 'All') }}</option>{% for key, name in groups %}<option value="{{ key }}"{% if g == key %} selected{% endif %}>{{ tr(name) }}</option>{% endfor %}</select></div>
  </div>
  <button class="btn small" type="submit">{{ t('Filtrer', 'Filter') }}</button>
 </form>
@@ -136,10 +136,10 @@ TEMPLATES["groups.html"] = """{% extends "base.html" %}
  {% if action_post %}
  <form method="post" action="{{ action }}" class="item" style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--rule)">
   <input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="group" value="{{ key }}">
-  <span><span class="t" style="display:block;font-family:var(--serif);font-size:1.25rem;font-weight:600">{{ name }}</span><span class="d muted">{{ counts[key] }} {{ t('verbes', 'verbs') }}</span></span>
+  <span><span class="t" style="display:block;font-family:var(--serif);font-size:1.25rem;font-weight:600">{{ tr(name) }}</span><span class="d muted">{{ counts[key] }} {{ t('verbes', 'verbs') }}</span></span>
   <button class="btn small" type="submit">{{ tr(cta) }}</button></form>
  {% else %}
- <a class="item" href="{{ action }}/{{ key }}"><span class="t">{{ name }}</span><span class="d">{{ counts[key] }} {{ t('verbes', 'verbs') }}</span></a>
+ <a class="item" href="{{ action }}/{{ key }}"><span class="t">{{ tr(name) }}</span><span class="d">{{ counts[key] }} {{ t('verbes', 'verbs') }}</span></a>
  {% endif %}
 {% endfor %}
  {% if action_post %}
@@ -156,7 +156,7 @@ TEMPLATES["groups.html"] = """{% extends "base.html" %}
 
 TEMPLATES["revision.html"] = """{% extends "base.html" %}
 {% block content %}
-<h1>{{ group_name }}</h1>
+<h1>{{ tr(group_name) }}</h1>
 {% if not user_name and group != 'HARD' %}{% if lang == 'en' %}<div class="note"><p>Without an account, sets are picked at random. <a href="/inscription">Create an account</a> so that no verb repeats until you have seen the whole group.</p></div>{% else %}<div class="note"><p>Sans compte, les fiches sont tirées au hasard. <a href="/inscription">Crée un compte</a> pour ne jamais revoir les mêmes verbes avant d'avoir fait le tour du groupe.</p></div>{% endif %}{% endif %}
 <button class="btn" type="button" data-play hidden>{{ t('Tester ma compréhension sur ces verbes', 'Test me on these verbs') }}</button>
 <section class="game" data-game hidden aria-live="polite">
@@ -281,7 +281,7 @@ TEMPLATES["stats.html"] = """{% extends "base.html" %}
  <div><dt>{{ t('Verbes à revoir', 'Verbs to review') }}</dt><dd>{{ s.weak }}</dd></div>
 </dl>
 <h2>{{ t('Cette semaine, jour par jour', 'This week, day by day') }}</h2>
-<p>{{ days }}</p>
+<p>{{ tr_days(days) }}</p>
 {% if lang == 'en' %}<p class="muted small">The week resets on Monday at 00:00 UTC. Your overall statistics are never reset.</p>{% else %}<p class="muted small">La semaine se remet à zéro le lundi à 00h UTC. Tes statistiques générales ne sont jamais remises à zéro.</p>{% endif %}
 {% if can_link %}{% if lang == 'en' %}<div class="note"><p><strong>Do you also have points in the Telegram bot?</strong> Merge them with this account.</p><a href="/lier">Link my Telegram account</a></div>{% else %}<div class="note"><p><strong>Tu as aussi des points dans le bot Telegram ?</strong> Fusionne-les avec ce compte.</p><a href="/lier">Lier mon compte Telegram</a></div>{% endif %}{% endif %}
 {% endblock %}
@@ -295,7 +295,7 @@ TEMPLATES["board.html"] = """{% extends "base.html" %}
 {% if rows %}
 <table class="board">
  <tbody>{% for r in rows %}<tr><td class="rk">{{ loop.index }}</td>
-  <td class="nm">{{ r.name }}{% if weekly %}<span class="days">{{ r.days_text }}</span>{% else %}<span class="days">{{ t('record', 'best') }} {{ r.best }}/20</span>{% endif %}</td>
+  <td class="nm">{{ r.name }}{% if weekly %}<span class="days">{{ tr_days(r.days_text) }}</span>{% else %}<span class="days">{{ t('record', 'best') }} {{ r.best }}/20</span>{% endif %}</td>
   <td class="pt"><span data-count="{{ r.points }}" data-suffix=" pts">{{ r.points }} pts</span></td></tr>{% endfor %}</tbody>
 </table>
 {% else %}<p class="lede">{{ t("Personne n'a encore marqué de points cette semaine.", 'Nobody has scored yet this week.') if weekly else t('Le classement est encore vide.', 'The leaderboard is still empty.') }} {{ t("Termine un examen pour l'ouvrir.", 'Finish an exam to open it.') }}</p>{% endif %}
@@ -488,6 +488,13 @@ TEMPLATES["reset.html"] = """{% extends "base.html" %}
 TEMPLATES["account.html"] = """{% extends "base.html" %}
 {% block content %}
 <h1>{{ t('Mon compte', 'My account') }}</h1>
+<h2>{{ t('Changer mon pseudo', 'Change my username') }}</h2>
+<form method="post" action="/compte/pseudo" autocomplete="off">
+ <input type="hidden" name="csrf" value="{{ csrf() }}">
+ <div class="field"><label for="nu">{{ t('Nouveau pseudo, 3 à 24 caractères', 'New username, 3 to 24 characters') }}</label><input id="nu" name="username" type="text" minlength="3" maxlength="24" required value="{{ user_name }}"></div>
+ <div class="field"><label for="nc">{{ t('Mot de passe actuel', 'Current password') }}</label><input id="nc" name="current" type="password" maxlength="128" autocomplete="current-password" required></div>
+ <button class="btn" type="submit">{{ t('Changer mon pseudo', 'Change my username') }}</button>
+</form>
 <h2>{{ t('Changer mon mot de passe', 'Change my password') }}</h2>
 <form method="post" action="/compte" autocomplete="off">
  <input type="hidden" name="csrf" value="{{ csrf() }}">
