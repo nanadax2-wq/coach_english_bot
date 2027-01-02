@@ -12,6 +12,7 @@ import base64
 import contextlib
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -40,6 +41,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.serving import make_server
 
 import core
+import offline
 from assets import CSS, FAVICON, ICONS, JS, SW
 from core import (
     ALL_GROUPS,
@@ -79,6 +81,7 @@ NAV = [
     ("/stats", "Stats"),
     ("/classement", "Classement"),
     ("/aide", "Aide"),
+    ("/hors-ligne", "Hors ligne"),
 ]
 
 
@@ -93,7 +96,7 @@ def t(fr: str, en: str) -> str:
     return en if current_lang() == "en" else fr
 
 
-NAV_EN = ["Home", "Practice", "Verbs", "Exam", "Review", "Stats", "Ranking", "Help"]
+NAV_EN = ["Home", "Practice", "Verbs", "Exam", "Review", "Stats", "Ranking", "Help", "Offline"]
 
 
 EXAM_INTRO = "10 questions, note sur 20. Une forme est donnée au hasard, à toi de trouver les trois autres."
@@ -537,6 +540,10 @@ def create_app() -> Flask:
 
     css_v = hashlib.sha1(CSS.encode()).hexdigest()[:8]
     js_v = hashlib.sha1(JS.encode()).hexdigest()[:8]
+    off_v = hashlib.sha1(offline.JS.encode()).hexdigest()[:8]
+    offline_files = ["/hors-ligne", f"/static/style.css?v={css_v}", f"/static/offline.js?v={off_v}", "/favicon.svg"]
+    sw_v = hashlib.sha1((css_v + off_v + SW + TEMPLATES["offline.html"]).encode()).hexdigest()[:8]
+    sw_body = SW.replace("__VERSION__", sw_v).replace("__FILES__", json.dumps(offline_files))
 
     # ---- sécurité ----------------------------------------------------------
     def csrf_token() -> str:
@@ -649,6 +656,16 @@ def create_app() -> Flask:
     def script() -> Response:
         return static_response(JS, "text/javascript", js_v)
 
+    @app.get("/static/offline.js")
+    def offline_script() -> Response:
+        return static_response(offline.JS, "text/javascript", off_v)
+
+    @app.get("/hors-ligne")
+    def offline_page() -> str:
+        # aucune donnée personnelle ici : la page est gardée telle quelle dans le téléphone
+        return render_template("offline.html", css_v=css_v, off_v=off_v, app_name=APP_NAME,
+                               creator=CREATOR_NAME, year=datetime.now(timezone.utc).year)
+
     @app.get("/favicon.svg")
     def favicon() -> Response:
         return static_response(FAVICON, "image/svg+xml", "fav3")
@@ -677,7 +694,7 @@ def create_app() -> Flask:
 
     @app.get("/sw.js")
     def service_worker() -> Response:
-        return Response(SW, mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
+        return Response(sw_body, mimetype="text/javascript", headers={"Cache-Control": "no-cache"})
 
     @app.get("/robots.txt")
     def robots() -> Response:

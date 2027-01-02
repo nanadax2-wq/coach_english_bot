@@ -516,3 +516,21 @@ TEMPLATES["mascot.html"] = """<svg class="mascot{% if mood %} is-{{ mood }}{% en
 <path stroke-width="1.5" d="M32 19v3M32 50v3M15 36h3M46 36h3"/>
 <path class="hand" d="M32 36V24"/><path class="hand" d="M32 36h9"/></svg>"""
 
+
+TEMPLATES["offline.html"] = """<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hors ligne – {{ app_name }}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="logo" href="/">{{ app_name }}</a></div></header>
+<main id="contenu" class="wrap"><p id="ready" class="muted small" role="status"></p><div id="app"></div></main>
+<footer><div class="wrap"><p class="legal">© {{ year }} <strong>{{ creator }}</strong></p></div></footer>
+<script src="/static/offline.js?v={{ off_v }}" defer></script>
+</body>
+</html>
+"""

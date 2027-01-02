@@ -233,12 +233,13 @@ input[type=text],input[type=password],input[type=search],select{background:var(-
 
 /* menu : tout visible, chaque rubrique ressemble à un bouton */
 nav.menu{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;overflow:visible;white-space:normal;margin:10px 0 12px}
+nav.menu a:last-child:nth-child(4n+1){grid-column:1/-1}
 nav.menu a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px 2px;font-size:.82rem;font-weight:600;color:var(--ink);background:var(--surface);border:1px solid var(--rule2);border-radius:10px;box-shadow:0 2px 0 var(--rule2);text-align:center}
 nav.menu a:hover{border-color:var(--accent)}
 nav.menu a:active{transform:translateY(2px);box-shadow:none}
 nav.menu a[aria-current=page]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:none}
 nav.menu a:last-child{grid-column:span 2}
-@media (min-width:700px){nav.menu{grid-template-columns:repeat(7,1fr)}nav.menu a:last-child{grid-column:auto}}
+@media (min-width:700px){nav.menu{grid-template-columns:repeat(9,1fr)}nav.menu a:last-child,nav.menu a:last-child:nth-child(4n+1){grid-column:auto}}
 
 /* verbe du jour : titre en bandeau en haut de la case */
 .votd{padding:0;overflow:hidden;border:2px solid var(--accent);box-shadow:0 12px 28px -18px var(--accent)}
@@ -293,6 +294,7 @@ nav.menu a[href="/difficiles"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27h
 nav.menu a[href="/stats"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M5%2020v-7M12%2020V4M19%2020v-11%27%2F%3E%3C%2Fsvg%3E")}
 nav.menu a[href="/classement"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M8%204h8v5a4%204%200%200%201-8%200zM8%206H4c0%203%202%204%204%204M16%206h4c0%203-2%204-4%204M12%2013v4M8%2020h8%27%2F%3E%3C%2Fsvg%3E")}
 nav.menu a[href="/aide"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%279%27%2F%3E%3Cpath%20d%3D%27M9.5%209a2.5%202.5%200%201%201%203.5%202.3c-.7.3-1%20.9-1%201.7M12%2017h.01%27%2F%3E%3C%2Fsvg%3E")}
+nav.menu a[href="/hors-ligne"]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%204v11M7%2010l5%205%205-5M5%2020h14%27%2F%3E%3C%2Fsvg%3E")}
 
 .install{background:var(--surface);border:2px solid var(--accent);border-radius:16px;padding:16px;margin:0 0 22px}
 .install p{margin:0 0 10px}
@@ -325,6 +327,8 @@ footer .f-telegram{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2F
 .logo::before{content:"";display:inline-block;width:58px;height:58px;margin-right:10px;vertical-align:middle;background:url(/favicon.svg?v=3) center/contain no-repeat}
 @media (max-width:520px){header :has(>.logo){flex-wrap:wrap}.logo{flex:1 0 100%}.logo~.account,.logo~a{margin-left:auto}}
 .lang{margin-left:auto;font-size:.85rem;font-weight:600;border:1px solid var(--rule2);border-radius:999px;padding:6px 12px}
+.offline-table{overflow-x:auto;margin:0 0 18px;font-size:.88rem}.offline-table td,.offline-table th{padding:8px 6px;overflow-wrap:normal;word-break:normal}.offline-table .btn.small{display:flex;min-height:30px;padding:0 .5rem;margin-top:4px}
+.offline-table table.verbs th,.offline-table table.verbs td{word-break:keep-all;overflow-wrap:normal}.offline-table table.verbs td:not(.fr){white-space:nowrap}
 """
 
 JS = r"""
@@ -332,6 +336,7 @@ JS = r"""
   'use strict';
   var EN = document.documentElement.lang === 'en';
   var T = function(fr, en){ return EN ? en : fr; };
+  try { localStorage.setItem('lang', EN ? 'en' : 'fr'); } catch(e) {}  // relu par la page hors ligne
   // bouton écouter : chargement, lecture, puis retour au repos ; un second appui arrête
   var current = null;
   function stop(){
@@ -515,14 +520,27 @@ ICONS = {
 }
 
 # Service worker : rend le site installable. Il ne garde AUCUNE page en cache (données personnelles).
+# __VERSION__ et __FILES__ sont remplis par web.py : la page hors ligne est enregistrée dès la 1re visite.
 SW = r"""
-self.addEventListener('install', function(){ self.skipWaiting(); });
-self.addEventListener('activate', function(e){ e.waitUntil(self.clients.claim()); });
+var CACHE = 'ce-__VERSION__', FILES = __FILES__;
+self.addEventListener('install', function(e){
+  e.waitUntil(caches.open(CACHE).then(function(c){
+    return c.addAll(FILES.map(function(u){ return new Request(u, {cache:'reload'}); }));
+  }).then(function(){ return self.skipWaiting(); }));
+});
+self.addEventListener('activate', function(e){
+  e.waitUntil(caches.keys().then(function(keys){
+    return Promise.all(keys.filter(function(k){ return k.indexOf('ce-') === 0 && k !== CACHE; }).map(function(k){ return caches.delete(k); }));
+  }).then(function(){ return self.clients.claim(); }));
+});
 self.addEventListener('fetch', function(e){
-  if(e.request.mode !== 'navigate') return;
-  e.respondWith(fetch(e.request).catch(function(){
-    return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><h1>Pas de connexion</h1><p>Vérifie ton internet puis réessaie.</p>',
-      {status:503, headers:{'Content-Type':'text/html; charset=utf-8'}});
-  }));
+  var url = new URL(e.request.url);
+  if(e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if(FILES.indexOf(url.pathname + url.search) !== -1){
+    // enregistré d'abord : aucune donnée consommée
+    e.respondWith(caches.match(e.request).then(function(hit){ return hit || fetch(e.request); }));
+  } else if(e.request.mode === 'navigate'){
+    e.respondWith(fetch(e.request).catch(function(){ return caches.match('/hors-ligne'); }));
+  }
 });
 """
