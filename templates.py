@@ -57,7 +57,7 @@ TEMPLATES["base.html"] = """<!doctype html>
    {% if tg_link %}<a class="f-bot" href="{{ tg_link }}" rel="noopener">{{ t('Bot Telegram', 'Telegram bot') }}</a>{% endif %}
    {% for label, url in contacts %}<a class="f-{{ label|lower }}" href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ label }}</a>{% endfor %}
   </nav>
-  <p class="legal">© {{ year }} <strong>{{ creator }}</strong>. {{ t('Tous droits réservés.', 'All rights reserved.') }}<br>Version {{ version }}</p>
+  <p class="legal">© {{ year }} · {{ t('Conçu et développé par', 'Designed and built by') }} <strong>{{ creator }}</strong> · {{ t('Tous droits réservés.', 'All rights reserved.') }}</p>
  </div>
 </footer>
 <script src="/static/app.js?v={{ js_v }}" defer></script>
@@ -98,7 +98,6 @@ TEMPLATES["home.html"] = """{% extends "base.html" %}
 {% if tg_link %}{% if lang == 'en' %}<div class="note"><p><strong>Also on Telegram.</strong> The same program in the bot, with the same points.</p><a href="{{ tg_link }}" rel="noopener">Open the bot</a></div>{% else %}<div class="note"><p><strong>Aussi sur Telegram.</strong> Le même programme dans le bot, avec les mêmes points.</p><a href="{{ tg_link }}" rel="noopener">Ouvrir le bot</a></div>{% endif %}{% endif %}
 {% if can_link %}{% if lang == 'en' %}<div class="note"><p><strong>Already using the bot?</strong> Link your account to merge your Telegram and website points.</p><a href="/lier">Link my account</a></div>{% else %}<div class="note"><p><strong>Tu utilises déjà le bot ?</strong> Lie ton compte pour fusionner tes points Telegram et ceux du site.</p><a href="/lier">Lier mon compte</a></div>{% endif %}{% endif %}
 {% if lang == 'en' %}<p class="muted">{{ learners }} learner{{ 's' if learners > 1 }} training here and on Telegram.</p>{% else %}<p class="muted">{{ learners }} apprenant{{ 's' if learners > 1 }} s'entraîne{{ 'nt' if learners > 1 }} ici et sur Telegram.</p>{% endif %}
-<p class="signature">{{ t('Conçu et développé par', 'Designed and built by') }} {{ creator }}.</p>
 {% endblock %}
 """
 
